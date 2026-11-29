@@ -121,3 +121,5 @@ replit.nix
 .upm/
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+/frontend/.design-review/
