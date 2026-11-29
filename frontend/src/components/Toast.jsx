@@ -8,7 +8,7 @@ export function ToastStack({ children, className }) {
   const anchor = useRef(null);
   const [host] = useState(() => document.createElement("div"));
   useLayoutEffect(() => {
-    host.className = dialog ? "dialog-toast-stack" : className;
+    host.setAttribute("class", dialog ? "dialog-toast-stack" : className);
     (dialog ?? anchor.current).append(host);
     return () => host.remove();
   }, [className, dialog, host]);
