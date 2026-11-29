@@ -1,6 +1,7 @@
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import Toast from "./Toast";
 import UserSidebar from "./UserSidebar";
 import BottomTabBar from "./BottomTabBar";
 import AppHeader from "./AppHeader";
@@ -12,41 +13,13 @@ import { invalidateReportsCache } from "../hooks/useReports";
 import CreateReport from "../pages/Inside-App-User/CreateReport";
 import "./UserLayout.css";
 
-const TYPE_ICON = {
-  success: "✅",
-  warning: "⚠️",
-  error:   "❌",
-  info:    "🔔",
-};
-
-function NotificationToast({ notif, onDismiss }) {
-  const navigate = useNavigate();
-  const icon = TYPE_ICON[notif?.type] ?? "🔔";
-
-  const handleClick = () => {
-    onDismiss();
-    navigate("/dashboard/notifications");
-  };
-
-  return (
-    <div className={`notif-toast notif-toast--${notif?.type ?? "info"}`} role="alert">
-      <span className="notif-toast-icon">{icon}</span>
-      <div className="notif-toast-body" onClick={handleClick}>
-        <p className="notif-toast-title">{notif?.title}</p>
-        <p className="notif-toast-msg">{notif?.message}</p>
-      </div>
-      <button className="notif-toast-close" onClick={onDismiss} aria-label="Dismiss">×</button>
-    </div>
-  );
-}
-
 function UserLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < NAVIGATION_BREAKPOINT);
   const [toasts, setToasts] = useState([]);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [queuedReviewOpen, setQueuedReviewOpen] = useState(false);
-  const timerRef = useRef({});
+  const navigate = useNavigate();
 
   const { user } = useAuth();
   const { liveNotification } = useNotifications();
@@ -57,16 +30,10 @@ function UserLayout() {
 
   useEffect(() => {
     if (!liveNotification) return;
-    const id = liveNotification._ts;
-    setToasts(prev => [...prev, { ...liveNotification, _toastId: id }]);
-    timerRef.current[id] = setTimeout(() => dismissToast(id), 5000);
-    return () => clearTimeout(timerRef.current[id]);
+    setToasts(prev => [...prev, liveNotification]);
   }, [liveNotification]);
 
-  const dismissToast = (id) => {
-    clearTimeout(timerRef.current[id]);
-    setToasts(prev => prev.filter(t => t._toastId !== id));
-  };
+  const dismissToast = id => setToasts(prev => prev.filter(toast => toast._ts !== id));
 
   useEffect(() => {
     const handleResize = () => {
@@ -131,11 +98,13 @@ return (
       {toasts.length > 0 && (
         <div className="notif-toast-stack">
           {toasts.map(t => (
-            <NotificationToast
-              key={t._toastId}
-              notif={t}
-              onDismiss={() => dismissToast(t._toastId)}
-            />
+            <Toast key={t._ts} id={t._ts} type={t.type} onDismiss={dismissToast}
+              action={{ label: "View notifications", onClick: () => {
+                dismissToast(t._ts);
+                navigate("/dashboard/notifications");
+              } }}>
+              <strong>{t.title}</strong><br />{t.message}
+            </Toast>
           ))}
         </div>
       )}
