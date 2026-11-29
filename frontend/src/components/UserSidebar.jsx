@@ -1,3 +1,4 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./UserSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -54,11 +55,11 @@ function UserSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse, onReportM
   const navigate = useNavigate();
   const [showReportModal, setShowReportModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < NAVIGATION_BREAKPOINT);
   const isDark = theme === "dark";
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const handleResize = () => setIsMobile(window.innerWidth < NAVIGATION_BREAKPOINT);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);

@@ -1,3 +1,4 @@
+import "./ReportDialog.css";
 import { useLayoutEffect, useRef } from "react";
 
 export function useNativeDialog(ref, open = true) {
@@ -14,13 +15,20 @@ export function useNativeDialog(ref, open = true) {
   }, [ref, open]);
 }
 
-export default function ReportDialog({ label, onClose, children }) {
+export default function ReportDialog({ label, onClose, children, panel = false }) {
   const ref = useRef(null);
   useNativeDialog(ref);
 
   return (
     <dialog ref={ref} aria-label={label} onClick={(event) => event.stopPropagation()}
-      style={{
+      onKeyDown={panel ? event => {
+        if (event.key !== "Escape" || event.repeat) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      } : undefined}
+      className={panel ? "shared-dialog" : undefined}
+      style={panel ? undefined : {
         position: "fixed", inset: 0, width: "100%", height: "100%", maxWidth: "none",
         maxHeight: "none", margin: 0, padding: 0, border: 0, background: "transparent",
         overflow: "hidden",
@@ -31,7 +39,10 @@ export default function ReportDialog({ label, onClose, children }) {
         event.stopPropagation();
         onClose();
       }}>
-      {children}
+      {panel ? <>
+        <header><h2>{label}</h2><button type="button" onClick={onClose}>Close</button></header>
+        <div className="shared-dialog-body">{children}</div>
+      </> : children}
     </dialog>
   );
 }

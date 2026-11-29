@@ -1,3 +1,4 @@
+import StatCard from "../../components/StatCard";
 
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -20,18 +21,6 @@ import "./ContractorProfile.css";
 
 const fmtDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "long" }) : "—";
-
-function StatCard({ icon: Icon, label, value, accent }) {
-  return (
-    <div className={`cp-stat-card cp-stat-${accent}`}>
-      <div className="cp-stat-icon"><Icon size={18} /></div>
-      <div className="cp-stat-body">
-        <span className="cp-stat-value">{value}</span>
-        <span className="cp-stat-label">{label}</span>
-      </div>
-    </div>
-  );
-}
 
 function InfoRow({ icon: Icon, label, value }) {
   return (

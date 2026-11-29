@@ -1,0 +1,5 @@
+.shared-toast { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--info-bg); color: var(--info); border: 1px solid currentColor; }
+.shared-toast span { flex: 1; overflow-wrap: anywhere; }
+.shared-toast[data-type="error"] { background: var(--danger-bg); color: var(--danger); }
+.shared-toast[data-type="success"] { background: var(--success-bg); color: var(--success); }
+.shared-toast button, .shared-dialog > header button { min-height: 44px; min-width: 44px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }

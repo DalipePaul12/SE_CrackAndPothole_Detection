@@ -1,3 +1,4 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import UserSidebar from "./UserSidebar";
@@ -41,7 +42,7 @@ function NotificationToast({ notif, onDismiss }) {
 
 function UserLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 1024);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < NAVIGATION_BREAKPOINT);
   const [toasts, setToasts] = useState([]);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [queuedReviewOpen, setQueuedReviewOpen] = useState(false);
@@ -69,7 +70,7 @@ function UserLayout() {
 
   useEffect(() => {
     const handleResize = () => {
-      const mobile = window.innerWidth < 1024;
+      const mobile = window.innerWidth < NAVIGATION_BREAKPOINT;
       if (mobile) {
         setIsCollapsed(true);
         setIsSidebarOpen(false);

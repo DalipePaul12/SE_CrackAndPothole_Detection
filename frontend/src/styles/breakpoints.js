@@ -1,0 +1,1 @@
+export const NAVIGATION_BREAKPOINT = 1024;

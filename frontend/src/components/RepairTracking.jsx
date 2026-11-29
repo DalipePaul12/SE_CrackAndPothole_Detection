@@ -37,7 +37,7 @@ function useTracking(url) {
   return { data, error, message, save, busy, refresh };
 }
 
-function Feedback({ view }) {
+export function RepairFeedback({ view }) {
   if (view.error) return <p role="alert">{view.error} <button onClick={view.refresh}>Retry</button></p>;
   if (view.message) return <p role="status">{view.message}</p>;
   return view.data === null ? <p role="status">Loading repairs…</p> : null;
@@ -67,7 +67,7 @@ export function ResidentRepairs() {
     groups.get(row.scheduled_date).push(row);
   }
   return <div id="repair-tracking" className="repair-tracking repair-columns">
-    <section><h3>Followed reports</h3><Feedback view={followed} />
+    <section><h3>Followed reports</h3><RepairFeedback view={followed} />
       {followed.data?.length === 0 && <p>You can follow nearby damage when creating a report.</p>}
       {followed.data?.map(r => <article key={r.id}><strong>#{r.id} · {[r.street_name, r.barangay].filter(Boolean).join(", ")}</strong>
         <p>{r.status.replaceAll("_", " ")}{r.scheduled_date && " · " + r.scheduled_date}</p>
@@ -75,7 +75,7 @@ export function ResidentRepairs() {
         <button disabled={followed.busy} onClick={() => followed.save(() => api.delete(root + "/" + r.id + "/follow"))}>Unfollow</button>
       </article>)}
     </section>
-    <section><h3>Upcoming repairs</h3><Feedback view={schedule} />
+    <section><h3>Upcoming repairs</h3><RepairFeedback view={schedule} />
       <div className="repair-fields"><label>Barangay<select value={barangay} onChange={e => setBarangay(e.target.value)}>
         <option value="">All barangays</option>{[...new Set(schedule.data?.map(r => r.barangay).filter(Boolean))].sort().map(b => <option key={b}>{b}</option>)}</select></label>
         <label>Street<input type="search" value={street} onChange={e => setStreet(e.target.value)} /></label></div>
@@ -90,7 +90,7 @@ export function AdminRepairTracking({ report }) {
   const view = useTracking(path + "/details");
   const closed = report.status === "resolved";
   const pending = view.data?.inspections.find(i => !i.result);
-  return <section className="repair-tracking vmr-card vmr-card--full"><h3>Repair tracking</h3><Feedback view={view}/>
+  return <section className="repair-tracking vmr-card vmr-card--full"><h3>Repair tracking</h3><RepairFeedback view={view}/>
     {view.data && <>
       {view.data.source_report && <p>Inspection follow-up for <a href={`/adminpanel/managereports?report=${view.data.source_report}`}>report #{view.data.source_report}</a></p>}
       {view.data.has_project && ["pending","verified","assigned","in_progress"].includes(report.status) &&

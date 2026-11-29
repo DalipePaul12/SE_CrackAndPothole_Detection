@@ -1,3 +1,4 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./AdminSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -50,11 +51,11 @@ function AdminSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
   const { isDark, toggle } = useDarkMode();
   const { user } = useAuthContext();
   const isSuperAdmin = user?.role === "superadmin";
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < NAVIGATION_BREAKPOINT);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const handleResize = () => setIsMobile(window.innerWidth < NAVIGATION_BREAKPOINT);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);

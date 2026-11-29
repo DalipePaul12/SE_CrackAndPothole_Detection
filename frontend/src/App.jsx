@@ -3,7 +3,7 @@
  */
 
 import { Routes, Route, Navigate, useLocation, useParams, Outlet } from "react-router-dom";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import "./index.css";
 
 import ScrollToTop from "./components/ScrollToTop.jsx";
@@ -205,9 +205,16 @@ function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
   );
 }
 
+const SystemSample = import.meta.env.DEV ? lazy(() => import("./dev/SystemSample")) : null;
+
 function App() {
+  const location = useLocation();
   const [showLogin,  setShowLogin]  = useState(false);
   const [showSignUp, setShowSignUp] = useState(false);
+
+  if (import.meta.env.DEV && location.pathname === "/dev/design-system") {
+    return <Suspense fallback={<p role="status">Loading design system...</p>}><SystemSample /></Suspense>;
+  }
 
   return (
     <AppShell
