@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 
 import "./ConfirmSubmitModal.css"; 
 
@@ -13,6 +14,7 @@ function ConfirmSubmitModal({
 
 
   return (
+    <ReportDialog label={title}>
     <div className="confirm-overlay">
       <div className="confirm-modal" onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
@@ -31,6 +33,7 @@ function ConfirmSubmitModal({
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 

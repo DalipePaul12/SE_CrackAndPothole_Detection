@@ -964,7 +964,7 @@ export default function AdminAllReports() {
         <ConfirmChangesModal
           variant="danger"
           title="Delete Reports"
-          nativeDialog
+          escapeDismiss
           message={
             selectedIds.size === 1
               ? `Permanently delete report ${padId([...selectedIds][0])}? This cannot be undone.`

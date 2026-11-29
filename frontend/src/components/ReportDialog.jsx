@@ -15,18 +15,18 @@ export function useNativeDialog(ref, open = true) {
   }, [ref, open]);
 }
 
-export default function ReportDialog({ label, onClose, children, panel = false }) {
+export default function ReportDialog({ label, onClose, children, onEscape = onClose, panel = false }) {
   const ref = useRef(null);
   useNativeDialog(ref);
 
   return (
     <dialog ref={ref} aria-label={label} onClick={(event) => event.stopPropagation()}
-      onKeyDown={panel ? event => {
-        if (event.key !== "Escape" || event.repeat) return;
+      onKeyDown={event => {
+        if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
-      } : undefined}
+        if (!event.repeat) onEscape?.();
+      }}
       className={panel ? "shared-dialog" : undefined}
       style={panel ? undefined : {
         position: "fixed", inset: 0, width: "100%", height: "100%", maxWidth: "none",
@@ -37,7 +37,7 @@ export default function ReportDialog({ label, onClose, children, panel = false }
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onEscape?.();
       }}>
       {panel ? <>
         <header><h2>{label}</h2><button type="button" onClick={onClose}>Close</button></header>
