@@ -1,3 +1,4 @@
+import Toast from "../../components/Toast";
 import StatCard from "../../components/StatCard";
 
 import { useState, useEffect, useCallback } from "react";
@@ -67,9 +68,8 @@ export default function ContractorProfile() {
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
   // ── Show a transient toast ─────────────────────────────────────────────────
-  const showToast = useCallback((msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3000);
+  const showToast = useCallback((message, type) => {
+    setToastMsg({ id: crypto.randomUUID(), message, type });
   }, []);
 
   // ── Toggle availability ────────────────────────────────────────────────────
@@ -81,10 +81,10 @@ export default function ContractorProfile() {
     const res = await updateAvailability(next);
     setToggling(false);
     if (res?.success || res?.data?.is_available !== undefined) {
-      showToast(next ? "You are now available for new projects." : "You are now marked as busy.");
+      showToast(next ? "You are now available for new projects." : "You are now marked as busy.", "success");
     } else {
       setAvailable(!next);  // rollback
-      showToast("Failed to update availability. Please try again.");
+      showToast("Failed to update availability. Please try again.", "error");
     }
   }, [available, toggling, showToast]);
 
@@ -125,8 +125,11 @@ export default function ContractorProfile() {
     <div className="cp-page">
       {/* ── Transient toast ──────────────────────────────────────────────── */}
       {toastMsg && (
-        <div className={`cp-toast ${available ? "cp-toast-success" : "cp-toast-warning"}`}>
-          {toastMsg}
+        <div className="cp-toast">
+          <Toast key={toastMsg.id} id={toastMsg.id} type={toastMsg.type} duration={3000}
+            onDismiss={id => setToastMsg(current => current?.id === id ? null : current)}>
+            {toastMsg.message}
+          </Toast>
         </div>
       )}
 
