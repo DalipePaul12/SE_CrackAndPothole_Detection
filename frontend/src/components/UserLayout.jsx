@@ -28,12 +28,13 @@ function UserLayout() {
     onResult: ({ success }) => { if (success) invalidateReportsCache(); },
   });
 
-  useEffect(() => {
-    if (!liveNotification) return;
-    setToasts(prev => [...prev, liveNotification]);
-  }, [liveNotification]);
+  const [lastNotification, setLastNotification] = useState(null);
+  if (liveNotification && lastNotification !== liveNotification) {
+    setLastNotification(liveNotification);
+    setToasts(prev => [...prev, { ...liveNotification, toastKey: (prev.at(-1)?.toastKey ?? 0) + 1 }]);
+  }
 
-  const dismissToast = id => setToasts(prev => prev.filter(toast => toast._ts !== id));
+  const dismissToast = id => setToasts(prev => prev.filter(toast => toast.toastKey !== id));
 
   useEffect(() => {
     const handleResize = () => {
@@ -98,9 +99,9 @@ return (
       {toasts.length > 0 && (
         <div className="notif-toast-stack">
           {toasts.map(t => (
-            <Toast key={t._ts} id={t._ts} type={t.type} onDismiss={dismissToast}
+            <Toast key={t.toastKey} id={t.toastKey} type={t.type} onDismiss={dismissToast}
               action={{ label: "View notifications", onClick: () => {
-                dismissToast(t._ts);
+                dismissToast(t.toastKey);
                 navigate("/dashboard/notifications");
               } }}>
               <strong>{t.title}</strong><br />{t.message}

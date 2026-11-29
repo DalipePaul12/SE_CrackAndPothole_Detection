@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./LoginPage.css";
@@ -201,6 +202,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
 
   return (
     <>
+      <ReportDialog label="Log in">
       <div className="login-overlay" onClick={onClose}>
         <div className="login-content" onClick={(e) => e.stopPropagation()}>
           <button className="login-close-btn" onClick={onClose} aria-label="Close login modal">
@@ -419,6 +421,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
           </div>
         </div>
       </div>
+      </ReportDialog>
 
       {showErrorModal && (
         <ConfirmChangesModal

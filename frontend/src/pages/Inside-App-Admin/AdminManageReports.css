@@ -893,7 +893,7 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
   justify-content: center;
   /* CHANGED: flex-start prevents top-cutoff when modal is taller than viewport */
   align-items: flex-start;
-  z-index: 9999;
+  z-index: var(--z-content);
   padding: 24px;
   backdrop-filter: blur(4px);
   animation: amrFade 0.2s ease;
@@ -1605,7 +1605,7 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1100;
+  z-index: var(--z-content);
   padding: 16px;
   animation: bmrOverlayIn 0.18s ease;
 }
@@ -2176,7 +2176,7 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: var(--z-content);
   animation: fadeIn 0.2s ease forwards;
   cursor: zoom-out;
 }

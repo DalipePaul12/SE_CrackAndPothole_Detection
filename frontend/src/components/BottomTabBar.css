@@ -15,7 +15,7 @@
     padding-bottom: env(safe-area-inset-bottom, 0px); /* avoids iOS home-bar overlap */
     background: linear-gradient(180deg, var(--user-bg-to), var(--user-bg-from));
     border-top: 1px solid var(--user-border);
-    z-index: 1000;
+    z-index: var(--z-sticky);
   }
 
   .bottom-tab-link,

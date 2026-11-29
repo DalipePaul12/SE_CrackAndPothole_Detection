@@ -1,3 +1,4 @@
+import Toast, { ToastStack } from "../../components/Toast";
 import { MALABON_BARANGAYS } from "../../utils/geolocationUtils";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
@@ -300,8 +301,7 @@ export default function AdminAllReports() {
   const listRequest = useRef(0);
 
   const showToast = (msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3_500);
+    setToast({ id: crypto.randomUUID(), msg, type });
   };
 
   useEffect(() => {
@@ -499,9 +499,10 @@ export default function AdminAllReports() {
   return (
     <>
       {toast && (
-        <div className={`aar-toast aar-toast--${toast.type}`}>
-          {toast.msg}
-        </div>
+        <ToastStack className="aar-toast">
+          <Toast key={toast.id} id={toast.id} type={toast.type} duration={3500}
+            onDismiss={id => setToast(current => current?.id === id ? null : current)}>{toast.msg}</Toast>
+        </ToastStack>
       )}
 
       <div className="aar-container">

@@ -430,7 +430,7 @@ html, body { margin: 0; padding: 0; background: var(--st-bg); }
   position: fixed;
   top: calc(var(--header-h, 80px) + 0.75rem);
   right: 1rem;
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -488,7 +488,7 @@ html, body { margin: 0; padding: 0; background: var(--st-bg); }
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
-  z-index: 10000;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   justify-content: center;

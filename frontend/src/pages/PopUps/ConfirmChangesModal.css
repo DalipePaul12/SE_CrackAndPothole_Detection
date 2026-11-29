@@ -6,7 +6,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 999999;
+  z-index: var(--z-content);
   padding: 1rem;
   backdrop-filter: blur(4px);
   animation: ccm-fadeIn 0.2s ease-in-out;

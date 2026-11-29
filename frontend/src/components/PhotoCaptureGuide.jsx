@@ -1,5 +1,6 @@
+import ReportDialog from "./ReportDialog";
 import React, {
-  useState, useRef, useEffect, useCallback, useMemo,
+  useState, useEffect, useCallback, useMemo,
 } from "react";
 import ReactDOM from "react-dom";
 import { FaCamera, FaTimes, FaCheckCircle, FaBolt } from "react-icons/fa";
@@ -124,8 +125,6 @@ function ProgressRing({ value, max, size = 56, stroke = 4 }) {
 }
 
 function PhotoCaptureGuide({ onContinue, onClose }) {
-  const dialogRef  = useRef(null);
-  const firstFocus = useRef(null);
   const [checked, setChecked] = useState({});
   const [justSelected, setJustSelected] = useState(null);
   const [allJustSelected, setAllJustSelected] = useState(false);
@@ -134,36 +133,6 @@ function PhotoCaptureGuide({ onContinue, onClose }) {
   const count    = useMemo(() => Object.values(checked).filter(Boolean).length, [checked]);
   const allDone  = count === TOTAL;
   const progress = (count / TOTAL) * 100;
-
-  useEffect(() => {
-    const el = dialogRef.current;
-    if (!el) return;
-    el.focus();
-
-    const focusable = () =>
-      el.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-
-    const trap = (e) => {
-      if (e.key !== "Tab") return;
-      const els = [...focusable()];
-      const first = els[0], last = els[els.length - 1];
-      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      }
-    };
-
-    el.addEventListener("keydown", trap);
-    return () => el.removeEventListener("keydown", trap);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose?.();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   useEffect(() => {
     if (allDone) {
@@ -192,20 +161,17 @@ function PhotoCaptureGuide({ onContinue, onClose }) {
   }, [allDone, completing, onContinue]);
 
   return ReactDOM.createPortal(
+    <ReportDialog label="Photo capture guide" onClose={onClose}>
     <div
       className="pcg-backdrop"
       onClick={(e) => e.target === e.currentTarget && onClose?.()}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="pcg-title"
     >
-      <div className="pcg-modal" ref={dialogRef} tabIndex={-1}>
+      <div className="pcg-modal">
 
         <button
           className="pcg-close"
           onClick={onClose}
           aria-label="Close guide"
-          ref={firstFocus}
         >
           <FaTimes />
         </button>
@@ -348,7 +314,8 @@ function PhotoCaptureGuide({ onContinue, onClose }) {
         </div>
 
       </div>
-    </div>,
+    </div>
+    </ReportDialog>,
     document.body
   );
 }

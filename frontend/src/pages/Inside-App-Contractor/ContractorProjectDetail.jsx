@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -50,14 +51,10 @@ const toClass = (str = "") => str.toLowerCase().replaceAll("_", "-");
 
 /* ── Lightbox ──────────────────────────────────────────────────────────────── */
 function Lightbox({ src, onClose }) {
-  useEffect(() => {
-    const h = (e) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", h);
-    return () => document.removeEventListener("keydown", h);
-  }, [onClose]);
 
   return (
-    <div className="cpd-lightbox-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <ReportDialog label="Image preview" onClose={onClose}>
+    <div className="cpd-lightbox-overlay" onClick={onClose}>
       <div className="cpd-lightbox-inner" onClick={(e) => e.stopPropagation()}>
         <button className="cpd-lightbox-close" onClick={onClose} aria-label="Close">
           <X size={18} />
@@ -65,6 +62,7 @@ function Lightbox({ src, onClose }) {
         <img src={src} alt="Preview" className="cpd-lightbox-img" />
       </div>
     </div>
+    </ReportDialog>
   );
 }
 

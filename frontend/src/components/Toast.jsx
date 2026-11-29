@@ -1,5 +1,20 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { getActiveDialog, subscribeDialog } from "./dialogLayer";
 import "./Toast.css";
+
+export function ToastStack({ children, className }) {
+  const dialog = useSyncExternalStore(subscribeDialog, getActiveDialog);
+  const anchor = useRef(null);
+  const [host] = useState(() => document.createElement("div"));
+  useLayoutEffect(() => {
+    host.className = dialog ? "dialog-toast-stack" : className;
+    (dialog ?? anchor.current).append(host);
+    return () => host.remove();
+  }, [className, dialog, host]);
+
+  return <><div ref={anchor} />{createPortal(children, host)}</>;
+}
 
 export default function Toast({ id, type = "info", children, onDismiss, action, duration = 5000 }) {
   const dismiss = useEffectEvent(() => onDismiss(id));

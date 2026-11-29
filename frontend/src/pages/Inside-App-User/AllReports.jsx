@@ -200,18 +200,10 @@ function ReportModal({ report, onClose, isNearbyReview }) {
       document.body.classList.remove("arm-modal-open");
     };
   }, []);
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape" && lightboxItems.length === 0 && !document.querySelector("dialog:modal")) onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose, lightboxItems.length]);
 
   useEffect(() => {
     if (lightboxItems.length === 0) return;
     const handler = (e) => {
-      if (e.key === "Escape")    closeLightbox();
       if (e.key === "ArrowRight") lightboxNext();
       if (e.key === "ArrowLeft")  lightboxPrev();
     };
@@ -227,12 +219,10 @@ function ReportModal({ report, onClose, isNearbyReview }) {
   ];
 
   return createPortal(
+    <ReportDialog label="Report details" onClose={onClose}>
     <div
       className="modal-overlay"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Report details"
     >
       <div className={`modal-content arm-report-modal${isNearbyReview ? " arm-nearby-review" : ""}`}
         onClick={(e) => e.stopPropagation()}>
@@ -514,12 +504,10 @@ function ReportModal({ report, onClose, isNearbyReview }) {
       </div>
 
       {lightboxUrl && (
+        <ReportDialog label="Image preview" onClose={closeLightbox}>
         <div
           className="arm-lightbox-overlay"
           onClick={closeLightbox}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Expanded photo"
         >
           <button
             className="arm-lightbox-close"
@@ -571,8 +559,10 @@ function ReportModal({ report, onClose, isNearbyReview }) {
             )}
           </div>
         </div>
+        </ReportDialog>
       )}
-    </div>,
+    </div>
+    </ReportDialog>,
     document.body
   );
 }

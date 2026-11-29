@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import Toast, { ToastStack } from "../../components/Toast";
+import ReportDialog from "../../components/ReportDialog";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthContext } from "../Contexts/AuthContext.jsx";
 import { listAuditLogs } from "../../api/auditLogs.js";
@@ -57,14 +59,9 @@ function RoleBadge({ role }) {
 // ── Details modal ─────────────────────────────────────────────────────────────
 
 function DetailsModal({ entry, onClose }) {
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
 
   return (
+    <ReportDialog label="Audit log entry" onClose={onClose}>
     <div className="aum-modal-overlay" onClick={onClose}>
       <div className="aal-details-modal" onClick={(e) => e.stopPropagation()}>
         <div className="aal-details-header">
@@ -115,6 +112,7 @@ function DetailsModal({ entry, onClose }) {
         )}
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -149,11 +147,8 @@ export default function AdminAuditLogs() {
 
   // ── Toast ─────────────────────────────────────────────────────────────────
   const [toast, setToast] = useState(null);
-  const toastTimer = useRef(null);
   const showToast = useCallback((msg, type = "error") => {
-    clearTimeout(toastTimer.current);
-    setToast({ msg, type });
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
+    setToast({ id: crypto.randomUUID(), msg, type });
   }, []);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -212,7 +207,10 @@ export default function AdminAuditLogs() {
 
       {/* Toast */}
       {toast && (
-        <div className={`aar-toast aar-toast--${toast.type}`}>{toast.msg}</div>
+        <ToastStack className="aar-toast">
+          <Toast key={toast.id} id={toast.id} type={toast.type} duration={3500}
+            onDismiss={id => setToast(current => current?.id === id ? null : current)}>{toast.msg}</Toast>
+        </ToastStack>
       )}
 
       {/* Header */}

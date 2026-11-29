@@ -628,7 +628,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 99999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -713,7 +713,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0,0,0,0.55);
-  z-index: 1000;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   justify-content: center;

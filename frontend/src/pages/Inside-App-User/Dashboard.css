@@ -20,7 +20,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 200;
+  z-index: var(--z-sticky);
 }
 .sidebar-overlay.active { display: block; }
 

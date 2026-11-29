@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 // SignUpPage.jsx
 import { useState } from "react";
 import "./SignUpPage.css";
@@ -230,6 +231,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
   };
 
   return (
+    <ReportDialog label="Sign up">
     <div className="sign-up-overlay" onClick={onClose}>
       <div
         className={`sign-up-content ${step === 2 ? "signup-small" : ""}`}
@@ -501,6 +503,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
         )}
       </div>
     </div>
+    </ReportDialog>
   );
 }
 

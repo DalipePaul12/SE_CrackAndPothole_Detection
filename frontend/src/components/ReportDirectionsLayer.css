@@ -1,6 +1,6 @@
 .report-route-overlay {
   position: absolute;
-  z-index: 1000;
+  z-index: var(--z-drawer);
   inset: 0;
   pointer-events: none;
 }
@@ -65,7 +65,7 @@
 .report-navigation-3d.maplibregl-map {
   position: absolute;
   inset: 0;
-  z-index: 900;
+  z-index: var(--z-header);
   visibility: hidden;
 }
 .report-navigation-3d.maplibregl-map.is-ready { visibility: visible; }

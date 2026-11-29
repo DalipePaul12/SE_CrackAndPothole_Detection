@@ -1,3 +1,4 @@
+import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import React, { useEffect, useState, useCallback } from "react";
@@ -53,8 +54,7 @@ export default function AdminManageRequests() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const showToast = (msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
+    setToast({ id: crypto.randomUUID(), msg, type });
   };
 
   // Server always filters to status=pending — no client-side status filter needed.
@@ -169,9 +169,10 @@ export default function AdminManageRequests() {
   return (
     <>
       {toast && (
-        <div className={`amr-toast amr-toast--${toast.type}`}>
-          {toast.msg}
-        </div>
+        <ToastStack className="amr-toast">
+          <Toast key={toast.id} id={toast.id} type={toast.type} duration={3500}
+            onDismiss={id => setToast(current => current?.id === id ? null : current)}>{toast.msg}</Toast>
+        </ToastStack>
       )}
 
       {checked.size > 0 && (
@@ -435,8 +436,8 @@ function BulkDeclineDialog({ count, onDecline, onCancel, loading }) {
   const [reason, setReason] = useState("");
   const valid = reason.trim().length >= 5;
   return (
-    <ReportDialog label={"Decline selected reports"} onClose={onCancel}>
-    <div className="amr-dialog-overlay" onClick={onCancel}>
+    <ReportDialog label={"Decline selected reports"} onEscape={loading ? null : onCancel}>
+    <div className="amr-dialog-overlay" onClick={loading ? undefined : onCancel}>
       <div className="amr-dialog" onClick={e => e.stopPropagation()}>
         <div className="amr-dialog-icon amr-dialog-icon--decline"><XCircle size={28} /></div>
         <h3 className="amr-dialog-title">Decline {count} Report{count !== 1 ? "s" : ""}</h3>
@@ -783,8 +784,8 @@ function RequestModal({ report: r, base, navigate, onClose, onConfirm, onDecline
 
 function ConfirmActionDialog({ title, message, confirmLabel, confirmClass, onConfirm, onCancel, loading }) {
   return (
-    <ReportDialog label={title} onClose={onCancel}>
-    <div className="amr-dialog-overlay" onClick={onCancel}>
+    <ReportDialog label={title} onEscape={loading ? null : onCancel}>
+    <div className="amr-dialog-overlay" onClick={loading ? undefined : onCancel}>
       <div className="amr-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="amr-dialog-icon amr-dialog-icon--confirm"><CheckCircle size={28} /></div>
         <h3 className="amr-dialog-title">{title}</h3>
@@ -806,8 +807,8 @@ function DeclineDialog({ name, onDecline, onCancel, loading }) {
   const valid = reason.trim().length >= 5;
 
   return (
-    <ReportDialog label={`Decline ${name}`} onClose={onCancel}>
-    <div className="amr-dialog-overlay" onClick={onCancel}>
+    <ReportDialog label={`Decline ${name}`} onEscape={loading ? null : onCancel}>
+    <div className="amr-dialog-overlay" onClick={loading ? undefined : onCancel}>
       <div className="amr-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="amr-dialog-icon amr-dialog-icon--decline"><XCircle size={28} /></div>
         <h3 className="amr-dialog-title">Decline {name}</h3>

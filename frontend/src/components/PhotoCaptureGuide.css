@@ -36,7 +36,7 @@ body.dark {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.72);
-  z-index: 1200;
+  z-index: var(--z-drawer);
   display: flex;
   align-items: center;
   justify-content: center;

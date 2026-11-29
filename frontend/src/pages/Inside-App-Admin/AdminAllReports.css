@@ -68,7 +68,7 @@
   border-radius: 14px;
   font-size: 0.88rem;
   font-weight: 600;
-  z-index: 100000;
+  z-index: var(--z-toast);
   box-shadow: var(--shadow-lg);
   animation: aar-toast-in 0.22s ease;
   font-family: 'DM Sans', sans-serif;
@@ -922,7 +922,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 99999;
+  z-index: var(--z-header);
   padding: 20px;
   box-sizing: border-box;
   animation: modalOverlayIn 0.22s ease;
@@ -1827,7 +1827,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1100;
+  z-index: var(--z-content);
   padding: 16px;
   animation: bdrOverlayIn 0.18s ease;
 }
@@ -2171,7 +2171,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: var(--z-content);
   animation: fadeIn 0.2s ease forwards;
   cursor: zoom-out;
 }

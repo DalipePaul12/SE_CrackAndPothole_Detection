@@ -78,7 +78,7 @@ html, body, #root, #app {
   position: fixed;
   top: 80px;
   right: 20px;
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -386,7 +386,7 @@ body.dark .sort-select {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 100;
+  z-index: var(--z-drawer);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1099,7 +1099,7 @@ body.dark .sort-select {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.65);
-  z-index: 2147483647;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   justify-content: center;

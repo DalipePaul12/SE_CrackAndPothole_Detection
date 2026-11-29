@@ -14,7 +14,7 @@ function AppPreloader() {
       alignItems:     "center",
       justifyContent: "center",
       background:     "var(--bg, #0d1f12)",
-      zIndex:         9999,
+      zIndex:         "var(--z-toast)",
       gap:            "1.25rem",
     }}>
       {/* Animated logo ring */}

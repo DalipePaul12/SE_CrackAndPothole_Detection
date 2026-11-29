@@ -11,7 +11,7 @@
   position: fixed;
   bottom: 2rem;
   right: 1rem;        /* tighter to right edge, away from any header buttons */
-  z-index: 500;       /* below header so it never overlaps logout */
+  z-index: var(--z-sticky);       /* below header so it never overlaps logout */
   display: flex;
   flex-direction: column;
   align-items: center;
