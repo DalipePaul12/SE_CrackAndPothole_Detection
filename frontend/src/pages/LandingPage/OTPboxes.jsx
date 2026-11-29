@@ -123,6 +123,7 @@ function OTPboxes({
             pattern="[0-9]*"
             maxLength="1"
             className="otp-box"
+            aria-label={"Verification code digit " + (i + 1) + " of " + length}
             value={val}
             onChange={(e) => handleChange(e, i)}
             onKeyDown={(e) => handleKeyDown(e, i)}

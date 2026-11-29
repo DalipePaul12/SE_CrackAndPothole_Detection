@@ -1,6 +1,6 @@
 import ReportDialog from "../../components/ReportDialog";
 // SignUpPage.jsx
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./SignUpPage.css";
 import OTPboxes from "./OTPboxes.jsx";
 import { api } from "../../api/client";
@@ -42,6 +42,13 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
   const [modal, setModal] = useState({
     show: false, title: "", message: "", variant: "info", onConfirm: null,
   });
+
+  const otpForm = useRef(null);
+  useEffect(() => {
+    if (isOpen && step === 2 && !modal.show && !loading) {
+      otpForm.current?.querySelector(".otp-box")?.focus({ preventScroll: true });
+    }
+  }, [isOpen, step, modal.show, loading]);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -456,7 +463,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
                 <FaKey className="otp-icon-signup-otp" />
               </div>
 
-              <form onSubmit={handleOtpSubmit}>
+              <form ref={otpForm} onSubmit={handleOtpSubmit}>
                 <div className="label-form-otp">
                   <label>One-Time-Password Code</label>
                   <OTPboxes
