@@ -48,8 +48,8 @@ _connect_args = {"ssl": "require"} if _needs_ssl(_raw_url) else {}
 engine = create_async_engine(
     DATABASE_URL,
     echo=settings.ENVIRONMENT == "development",
-    pool_size=10,
-    max_overflow=20,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_MAX_OVERFLOW,
     pool_pre_ping=True,
     pool_timeout=30,
     pool_recycle=1800,

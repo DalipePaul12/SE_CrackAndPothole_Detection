@@ -1,0 +1,27 @@
+.shared-dialog {
+  position: fixed; inset: 0; margin: auto; padding: 0;
+  width: min(36rem, 100%); max-width: 100%; max-height: 85dvh;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  color: var(--text); background: var(--card); box-shadow: var(--shadow-xl);
+}
+.shared-dialog[open] { display: flex; flex-direction: column; }
+.shared-dialog::backdrop { background: var(--overlay); }
+body:has(dialog:modal) { overflow: hidden; }
+.shared-dialog > header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); gap: var(--space-4); border-bottom: 1px solid var(--border); }
+.shared-dialog-body { overflow: auto; overscroll-behavior: contain; padding: var(--space-6); }
+@media (width < 768px) {
+  .shared-dialog { margin: auto auto 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .shared-dialog-body { padding-bottom: max(var(--space-6), env(safe-area-inset-bottom)); }
+}
+
+.report-dialog-overlay::backdrop { background: transparent; }
+.report-dialog-overlay { color: inherit; }
+.report-dialog-overlay :focus-visible { outline: 2px solid var(--input-focus); outline-offset: 2px; }
+
+.report-dialog-overlay > :is(.ccm-overlay, .confirm-overlay, .cap-overlay, .aum-modal-overlay,
+  .notif-modal-overlay, .st-del-overlay, .modal-overlay, .amr-dialog-overlay, .amv-dialog-overlay) > div {
+  min-width: 0;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

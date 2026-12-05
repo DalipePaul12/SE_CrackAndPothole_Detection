@@ -805,7 +805,7 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
   transition: transform var(--mv-panel-transition),
               background 0.3s,
               border-color 0.3s;
-  z-index: 1200;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1245,7 +1245,7 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
   position: fixed;
   inset: 0;
   background: rgba(0,0,0,0.88);
-  z-index: 99999;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1340,7 +1340,7 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
     /* Slide up from bottom */
     transform: translateY(100%);
     box-shadow: 0 -8px 32px rgba(0,0,0,0.14);
-    z-index: 9500;
+    z-index: var(--z-drawer);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }

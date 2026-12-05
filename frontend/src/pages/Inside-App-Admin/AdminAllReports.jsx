@@ -1,3 +1,4 @@
+import Toast, { ToastStack } from "../../components/Toast";
 import { MALABON_BARANGAYS } from "../../utils/geolocationUtils";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
@@ -5,7 +6,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./AdminAllReports.css";
 import ConfirmChangesModal from "../PopUps/ConfirmChangesModal";
-import { getReports, getReportsForExport, updateReport, deleteReport, addComment } from "../../api/reports";
+import { getReport, getReports, getReportsForExport, updateReport, deleteReport, addComment } from "../../api/reports";
 import { getProjects, getProjectCompletion, getAvailableContractors, assignContractor, createProject } from "../../api/projects";
 import { sendNotification } from "../../api/notifications";
 import { REPORT_STATUS } from "../../constants/reportStatus";
@@ -254,6 +255,9 @@ async function exportExcel(rows, label = "page") {
 export default function AdminAllReports() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const linkedReportId = searchParams.get("report");
+  const linkedNotificationId = searchParams.get("notification_id");
+  const linkedComment = searchParams.get("tab") === "messages";
   const lowConfidence = searchParams.get("filter") === "low_confidence";
   const pastSla = searchParams.get("filter") === "overdue";
 
@@ -300,8 +304,7 @@ export default function AdminAllReports() {
   const listRequest = useRef(0);
 
   const showToast = (msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3_500);
+    setToast({ id: crypto.randomUUID(), msg, type });
   };
 
   useEffect(() => {
@@ -339,6 +342,15 @@ export default function AdminAllReports() {
     setReports(data);
     setLoading(false);
   }, [page, criteria]);
+
+  useEffect(() => {
+    if (!/^[1-9][0-9]*$/.test(linkedReportId ?? "")) return;
+    let relevant = true;
+    getReport(linkedReportId).then((result) => {
+      if (relevant && result.success) setSelectedReport(result.data);
+    });
+    return () => { relevant = false; };
+  }, [linkedReportId, linkedComment, linkedNotificationId]);
 
   useEffect(() => { setSelectedIds(new Set()); fetchReports(); }, [fetchReports]);
 
@@ -499,9 +511,10 @@ export default function AdminAllReports() {
   return (
     <>
       {toast && (
-        <div className={`aar-toast aar-toast--${toast.type}`}>
-          {toast.msg}
-        </div>
+        <ToastStack className="aar-toast">
+          <Toast key={toast.id} id={toast.id} type={toast.type} duration={3500}
+            onDismiss={id => setToast(current => current?.id === id ? null : current)}>{toast.msg}</Toast>
+        </ToastStack>
       )}
 
       <div className="aar-container">
@@ -964,7 +977,7 @@ export default function AdminAllReports() {
         <ConfirmChangesModal
           variant="danger"
           title="Delete Reports"
-          nativeDialog
+          escapeDismiss
           message={
             selectedIds.size === 1
               ? `Permanently delete report ${padId([...selectedIds][0])}? This cannot be undone.`
@@ -978,8 +991,19 @@ export default function AdminAllReports() {
 
       {selectedReport && (
         <ReportModal
+          key={selectedReport.id + ":" + linkedComment}
           report={selectedReport}
-          onClose={() => setSelectedReport(null)}
+          initialTab={String(selectedReport.id) === linkedReportId && linkedComment ? "notes" : "details"}
+          onClose={() => {
+            setSelectedReport(null);
+            if (linkedReportId) {
+              const params = new URLSearchParams(searchParams);
+              params.delete("report");
+              params.delete("tab");
+              params.delete("notification_id");
+              setSearchParams(params, { replace: true });
+            }
+          }}
           onStatusChange={handleStatusChange}
           onRefresh={fetchReports}
           navigate={navigate}
@@ -1110,9 +1134,9 @@ function AssignContractorSection({ report, initialProject, onAssigned }) {
 /* ═══════════════════════════════════════════════════════════════
    REPORT MODAL
    ═══════════════════════════════════════════════════════════════ */
-function ReportModal({ report: initial, onClose, onStatusChange, onRefresh, navigate }) {
+function ReportModal({ report: initial, initialTab, onClose, onStatusChange, onRefresh, navigate }) {
   const [r,              setR]             = useState(initial);
-  const [activeTab,      setTab]           = useState("details");
+  const [activeTab,      setTab]           = useState(initialTab);
   const [comments,       setComments]      = useState([]);
   const [newNote,        setNewNote]       = useState("");
   const [declineReason,  setDeclineReason] = useState("");
@@ -1128,14 +1152,13 @@ function ReportModal({ report: initial, onClose, onStatusChange, onRefresh, navi
   const lightboxNext  = () => setLightboxIndex((i) => (i + 1) % lightboxItems.length);
   const lightboxPrev  = () => setLightboxIndex((i) => (i - 1 + lightboxItems.length) % lightboxItems.length);
 
-  useEffect(() => { setMediaIndex(0); }, [r.id]);
   const [noteLoading,    setNoteLoading]   = useState(false);
   const [updates,        setUpdates]       = useState([]);
   const [updatesLoading, setUpdatesLoading]= useState(false);
+  const [updateError, setUpdateError] = useState("");
   const [updateSent,     setUpdateSent]    = useState(false);
   const [customMsg,      setCustomMsg]     = useState("");
-  const [completion,     setCompletion]     = useState(null);
-  const [compLoading,    setCompLoading]    = useState(false);
+  const [completionResult, setCompletionResult] = useState(null);
   const [project,        setProject]        = useState(null);
 
   useEffect(() => {
@@ -1156,17 +1179,22 @@ function ReportModal({ report: initial, onClose, onStatusChange, onRefresh, navi
   const dtype       = damageType(r);
 
   // Fetch completion details lazily when the report is RESOLVED
+  const completionId = r.status === REPORT_STATUS.RESOLVED ? project?.id : null;
+  const compLoading = Boolean(completionId && completionResult?.id !== completionId);
+  const completion = completionResult?.id === completionId ? completionResult?.data : null;
+
   useEffect(() => {
-    if (r.status !== REPORT_STATUS.RESOLVED || !project?.id) return;
+    if (!completionId) return;
     let cancelled = false;
-    setCompLoading(true);
-    setCompletion(null);
-    getProjectCompletion(project.id)
-      .then((res) => { if (!cancelled) setCompletion(res.data ?? null); })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setCompLoading(false); });
+    getProjectCompletion(completionId)
+      .then((res) => {
+        if (!cancelled) setCompletionResult({ id: completionId, data: res.data ?? null });
+      })
+      .catch(() => {
+        if (!cancelled) setCompletionResult({ id: completionId, data: null });
+      });
     return () => { cancelled = true; };
-  }, [r.status, project?.id]);
+  }, [completionId]);
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
@@ -1203,50 +1231,29 @@ function ReportModal({ report: initial, onClose, onStatusChange, onRefresh, navi
         setComments((p) => [...p, comment]);
         setNewNote("");
       }
-      if (r.owner?.id) {
-        await sendNotification({
-          user_id:   r.owner.id,
-          report_id: r.id,
-          title:     `Admin message on your report ${padId(r.id)}`,
-          message:   trimmed.length > 120 ? trimmed.slice(0, 117) + "…" : trimmed,
-          type:      "comment",
-        });
-      }
     } catch (e) {
       console.error("doAddNote failed:", e);
     }
     setNoteLoading(false);
   };
 
-  const loadUpdates = useCallback(async () => {
-    setUpdatesLoading(true);
-    try {
-      const token = localStorage.getItem("access_token");
-      const res = await fetch(`${BASE_URL}/api/v1/notifications/?report_id=${r.id}&visible_to_user=true`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      setUpdates(Array.isArray(data) ? data : (data?.results ?? []));
-    } catch {
-      setUpdates([]);
-    } finally {
-      setUpdatesLoading(false);
-    }
-  }, [r.id]);
-
-  useEffect(() => {
-    if (activeTab === "message") loadUpdates();
-  }, [activeTab, loadUpdates]);
-
   const doSendUpdate = async (title, message, type = "info") => {
     if (!r.owner?.id) return;
     setUpdatesLoading(true);
-    await sendNotification({ user_id: r.owner.id, report_id: r.id, title, message, type });
+    setUpdateError("");
+    const result = await sendNotification({ user_id: r.owner.id, report_id: r.id, title, message, type });
+    setUpdatesLoading(false);
+    if (!result.success) {
+      setUpdateError(result.error);
+      return;
+    }
+    setUpdates((previous) => [
+      { id: result.data?.id, title, message, created_at: new Date().toISOString() },
+      ...previous,
+    ]);
     setCustomMsg("");
     setUpdateSent(true);
     setTimeout(() => setUpdateSent(false), 3000);
-    await loadUpdates();
-    setUpdatesLoading(false);
   };
 
   const flowIndex = STATUS_FLOW_ORDER.indexOf(r.status);
@@ -1628,14 +1635,15 @@ return (
                     </div>
                   </div>
 
+                  {updateError && <p role="alert">{updateError}</p>}
                   {updateSent && <div className="msg-sent-banner"><Check size={14} /> Update sent to reporter successfully!</div>}
 
                   <div style={{ marginTop: 20 }}>
-                    <p className="msg-label">Update history ({updates.length})</p>
+                    <p className="msg-label">Updates sent in this session ({updates.length})</p>
                     {updatesLoading ? (
                       <p style={{ color: "var(--subtext)", fontSize: "0.84rem" }}>Loading…</p>
                     ) : updates.length === 0 ? (
-                      <div className="vmr-media-empty" style={{ padding: "16px 0" }}><MailOpen size={32} /><p>No updates sent yet for this report.</p></div>
+                      <div className="vmr-media-empty" style={{ padding: "16px 0" }}><MailOpen size={32} /><p>No updates sent in this session.</p></div>
                     ) : (
                       <div className="vmr-notes-timeline">
                         {updates.map((u, i) => (

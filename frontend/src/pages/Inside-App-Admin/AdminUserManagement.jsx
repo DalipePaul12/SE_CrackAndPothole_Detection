@@ -1,3 +1,5 @@
+import Toast, { ToastStack } from "../../components/Toast";
+import ReportDialog from "../../components/ReportDialog";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useAuthContext } from "../Contexts/AuthContext.jsx";
 import {
@@ -53,22 +55,20 @@ const ASSIGNABLE_ROLES_SUPERADMIN = ["citizen", "contractor", "admin", "superadm
 
 function useToast() {
   const [toast, setToast] = useState(null);
-  const timerRef = useRef(null);
 
   const showToast = useCallback((msg, type = "success") => {
-    clearTimeout(timerRef.current);
-    setToast({ msg, type });
-    timerRef.current = setTimeout(() => setToast(null), 3500);
+    setToast({ id: crypto.randomUUID(), msg, type });
   }, []);
 
-  return { toast, showToast };
+  return { toast, showToast, setToast };
 }
 
 // ── Confirmation modal ────────────────────────────────────────────────────────
 
 function ConfirmModal({ title, body, warning, confirmLabel, danger, onConfirm, onCancel, loading }) {
   return (
-    <div className="aum-modal-overlay" onClick={onCancel}>
+    <ReportDialog label={title} onEscape={loading ? null : onCancel}>
+    <div className="aum-modal-overlay" onClick={loading ? undefined : onCancel}>
       <div className="aum-modal" onClick={(e) => e.stopPropagation()}>
         <h3 className="aum-modal-title">{title}</h3>
         <p className="aum-modal-body">{body}</p>
@@ -93,6 +93,7 @@ function ConfirmModal({ title, body, warning, confirmLabel, danger, onConfirm, o
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -121,6 +122,7 @@ function StatusBadge({ isActive }) {
 function ActionMenu({ user, isSuperAdmin, onRoleChange, onSuspend, onDelete, selfId }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
+  const triggerRef = useRef(null);
   const isSelf = user.public_id === selfId;
 
   useEffect(() => {
@@ -132,13 +134,18 @@ function ActionMenu({ user, isSuperAdmin, onRoleChange, onSuspend, onDelete, sel
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  const pick = (fn) => { setOpen(false); fn(); };
+  const pick = (fn) => {
+    triggerRef.current?.focus();
+    setOpen(false);
+    fn();
+  };
 
   const assignableRoles = isSuperAdmin ? ASSIGNABLE_ROLES_SUPERADMIN : ASSIGNABLE_ROLES_ADMIN;
 
   return (
     <div className="aum-action-menu" ref={menuRef}>
       <button
+        ref={triggerRef}
         className="aum-action-trigger"
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
         title="Actions"
@@ -203,7 +210,7 @@ export default function AdminUserManagement() {
   const { user: self } = useAuthContext();
   const isSuperAdmin = self?.role === "superadmin";
 
-  const { toast, showToast } = useToast();
+  const { toast, showToast, setToast } = useToast();
 
   // ── List state
   const [users, setUsers]       = useState([]);
@@ -329,7 +336,10 @@ export default function AdminUserManagement() {
 
       {/* Toast */}
       {toast && (
-        <div className={`aar-toast aar-toast--${toast.type}`}>{toast.msg}</div>
+        <ToastStack className="aar-toast">
+          <Toast key={toast.id} id={toast.id} type={toast.type} duration={3500}
+            onDismiss={id => setToast(current => current?.id === id ? null : current)}>{toast.msg}</Toast>
+        </ToastStack>
       )}
 
       {/* Header */}

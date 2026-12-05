@@ -1,3 +1,4 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./ContractorSidebar.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -48,11 +49,11 @@ function ContractorSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const { isDark, toggle } = useDarkMode();
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < NAVIGATION_BREAKPOINT);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    const handleResize = () => setIsMobile(window.innerWidth < NAVIGATION_BREAKPOINT);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);

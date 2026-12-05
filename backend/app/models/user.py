@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Enum as SQLEnum,
-    Float, Integer, String,
+    Float, Integer, String, true,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -26,6 +26,9 @@ class User(Base):
         nullable=False,
         index=True,
     )
+
+    push_alerts = Column(Boolean, nullable=False, default=True, server_default=true())
+    email_alerts = Column(Boolean, nullable=False, default=True, server_default=true())
 
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)

@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import ReportDirectionsLayer from "../../components/ReportDirectionsLayer";
@@ -450,6 +451,7 @@ function ConfirmStatusDialog({ pending, onConfirm, onCancel, loading, error }) {
   };
   const meta = ACTION_META[pending.newStatus] ?? { label: pending.newStatus, color: "#6b7280", btnClass: "amv-dialog-btn--default", icon: null };
   return (
+    <ReportDialog label="Confirm status change" onClose={onCancel}>
     <div className="amv-dialog-overlay" onClick={onCancel}>
       <div className="amv-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="amv-dialog-icon" style={{ color: meta.color }}>{meta.icon}</div>
@@ -477,6 +479,7 @@ function ConfirmStatusDialog({ pending, onConfirm, onCancel, loading, error }) {
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -484,7 +487,8 @@ function Lightbox({ items, index, onClose, onNext, onPrev }) {
   const current = items[index];
   if (!current) return null;
   return createPortal(
-    <div className="amv-lightbox-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Report evidence">
+    <ReportDialog label="Report evidence" onClose={onClose}>
+    <div className="amv-lightbox-overlay" onClick={onClose}>
       <button type="button" className="amv-lightbox-close" aria-label="Close evidence"
         onClick={(e) => { e.stopPropagation(); onClose(); }}><X size={18} strokeWidth={2.5} /></button>
 
@@ -519,7 +523,8 @@ function Lightbox({ items, index, onClose, onNext, onPrev }) {
           </span>
         )}
       </div>
-    </div>, document.body,
+    </div>
+    </ReportDialog>, document.body,
   );
 }
 
@@ -736,7 +741,6 @@ function AdminMapView() {
   useEffect(() => {
     if (lightboxItems.length === 0) return;
     const fn = (e) => {
-      if (e.key === "Escape")    closeLightbox();
       if (e.key === "ArrowRight") lightboxNext();
       if (e.key === "ArrowLeft")  lightboxPrev();
     };

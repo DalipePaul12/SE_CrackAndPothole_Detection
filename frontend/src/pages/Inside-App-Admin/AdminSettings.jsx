@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import React, { useEffect, useState } from "react";
 import {
   Settings,
@@ -111,6 +112,7 @@ const AdminSettings = () => {
   const [saving,      setSaving]      = useState(false);
   const [saved,       setSaved]       = useState(false);
   const [saveError,   setSaveError]   = useState(null);
+  const [pendingTab, setPendingTab] = useState(null);
   const [resetDialog, setResetDialog] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting,   setResetting]   = useState(false);
@@ -270,8 +272,8 @@ const AdminSettings = () => {
               className={`settings-tab ${activeTab === id ? "active" : ""}`}
               onClick={() => {
                 if (dirty && activeTab !== id) {
-                  if (!window.confirm("You have unsaved changes. Switch tabs and discard them?")) return;
-                  setDirty(false);
+                  setPendingTab(id);
+                  return;
                 }
                 setActiveTab(id);
               }}
@@ -699,8 +701,20 @@ const AdminSettings = () => {
         </main>
       </div>
 
+      {pendingTab && (
+        <ReportDialog panel label="Discard unsaved changes?" onClose={() => setPendingTab(null)}>
+          <p>Switch tabs and discard your unsaved changes?</p>
+          <button type="button" onClick={() => {
+            setDirty(false);
+            setActiveTab(pendingTab);
+            setPendingTab(null);
+          }}>Discard and switch tabs</button>
+        </ReportDialog>
+      )}
+
       {/* Reset confirmation dialog */}
       {resetDialog && (
+        <ReportDialog label="Confirm status reset" onClose={() => setResetDialog(false)}>
         <div className="modal-overlay" onClick={() => setResetDialog(false)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title danger">
@@ -738,6 +752,7 @@ const AdminSettings = () => {
             </div>
           </div>
         </div>
+        </ReportDialog>
       )}
     </div>
   );

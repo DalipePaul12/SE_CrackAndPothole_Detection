@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, Menu, X } from "lucide-react";
 import { useDarkMode } from "../hooks/useDarkMode";
-import { useNotifications } from "../hooks/useNotifications";
+import { useNotifications } from "../pages/Contexts/NotificationContext";
 import "./AdminHeader.css";
 
 export default function AdminHeader({ title = "Admin Panel", onMenuClick, isCollapsed, isSidebarOpen }) {
   const { isDark } = useDarkMode();
-  const { notifications, unreadCount, markAsRead, markAllAsRead } =
+  const { notifications, unreadCount, openNotification, markAllAsRead } =
     useNotifications();
 
   const [open, setOpen] = useState(false);
@@ -81,7 +81,8 @@ export default function AdminHeader({ title = "Admin Panel", onMenuClick, isColl
                       key={n.id}
                       className={`ah-notif-item${n.is_read ? "" : " unread"}`}
                       onClick={() => {
-                        if (!n.is_read) markAsRead(n.id);
+                        openNotification(n);
+                        setOpen(false);
                       }}
                     >
                       {!n.is_read && <span className="ah-notif-dot" />}

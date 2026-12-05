@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
+from starlette.background import BackgroundTask
 
 from app.db.session import AsyncSessionLocal
 from app.models.audit_log import AuditLog
@@ -54,6 +55,17 @@ class AuditMiddleware(BaseHTTPMiddleware):
         if request.method not in _AUDIT_METHODS:
             return response
         if request.url.path in _SKIP_PATHS:
+            return response
+
+        if request.url.path.endswith("/auth/refresh"):
+            previous = response.background
+
+            async def audit_refresh():
+                if previous:
+                    await previous()
+                await self._write_log(request, response.status_code)
+
+            response.background = BackgroundTask(audit_refresh)
             return response
 
         try:

@@ -51,7 +51,7 @@ body.dark {
   font-family: "Poppins", sans-serif;
   border-right: 1px solid var(--admin-border);
   border-radius: 0 20px 20px 0;
-  z-index: 1000;
+  z-index: var(--z-header);
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   box-sizing: border-box;
   overflow: hidden;
@@ -323,7 +323,7 @@ body.dark {
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  z-index: 1001;
+  z-index: var(--z-header);
 }
 
 .admin-sidebar-footer {
@@ -441,3 +441,4 @@ body.dark {
     margin-top: 24px;   /* was `auto` — no longer forces footer to viewport bottom */
   }
 }
+.admin-sidebar.mobile-open { z-index: var(--z-drawer); }

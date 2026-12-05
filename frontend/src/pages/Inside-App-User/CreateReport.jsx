@@ -1,3 +1,4 @@
+import Toast from "../../components/Toast";
 import { reportDraft } from "../../utils/reportDraft";
 import { api as trackingApi } from "../../api/client";
 /**
@@ -162,6 +163,7 @@ function FullscreenCamera({
   recordingTime, onRetryCamera, MAX_REC_SECS,
 }) {
   return ReactDOM.createPortal(
+    <ReportDialog label="Camera">
     <div className="fs-camera-overlay">
       <button className="fs-camera-close" onClick={onStopCamera} aria-label="Close camera">
         <FaTimes />
@@ -288,7 +290,8 @@ function FullscreenCamera({
           )}
         </div>
       )}
-    </div>,
+    </div>
+    </ReportDialog>,
     document.body
   );
 }
@@ -330,7 +333,8 @@ function DetectionFilmstrip({ snapshots }) {
         </div>
       </div>
       {lightbox !== null && snapshots[lightbox] && ReactDOM.createPortal(
-        <div className="filmstrip-lightbox" role="dialog" aria-modal="true"
+        <ReportDialog label="Detection snapshot" onClose={() => setLightbox(null)}>
+        <div className="filmstrip-lightbox"
           onClick={() => setLightbox(null)}>
           <div className="filmstrip-lb-inner" onClick={(e) => e.stopPropagation()}>
             <button className="filmstrip-lb-close" onClick={() => setLightbox(null)} aria-label="Close">
@@ -361,7 +365,8 @@ function DetectionFilmstrip({ snapshots }) {
                 disabled={lightbox === snapshots.length - 1}>Next →</button>
             </div>
           </div>
-        </div>,
+        </div>
+        </ReportDialog>,
         document.body
       )}
     </>
@@ -743,9 +748,7 @@ const [barangayVerified, setBarangayVerified] = useState(true);
   const pushOfflineToast = useCallback((toast) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setOfflineToasts((prev) => [...prev, { id, ...toast }]);
-    setTimeout(() => {
-      setOfflineToasts((prev) => prev.filter((t) => t.id !== id));
-    }, toast.onRetry ? 15000 : 6000);
+
   }, []);
 
   const { isOnline, confirmationItems, resumeQueuedReport } = useOfflineQueue({
@@ -1693,6 +1696,7 @@ setCameraActive(true);
 
   // ── RENDER ─────────────────────────────────────────────────────────────────
   return ReactDOM.createPortal(
+    <ReportDialog label="Create report" open={!viewingMatch}>
     <div className="snap-overlay" style={viewingMatch ? { display: "none" } : undefined}>
       {viewerOpen && selectedPhoto && <EvidencePhotoViewer photo={selectedPhoto} onClose={() => setViewerOpen(false)} />}
       <div className="snap-modal">
@@ -1736,24 +1740,16 @@ setCameraActive(true);
         )}
 
         {offlineToasts.length > 0 && (
-          <div className="offline-toast-stack" role="status" aria-live="polite">
-            {offlineToasts.map((t) => (
-              <div key={t.id} className={`offline-toast offline-toast--${t.type}`}>
-                {t.type === "success" ? <FaCheckCircle aria-hidden="true" /> : <FaExclamationTriangle aria-hidden="true" />}
-                <span>{t.message}</span>
-                {t.onRetry && (
-                  <button
-                    type="button"
-                    className="offline-toast-retry"
-                    onClick={() => {
-                      setOfflineToasts((prev) => prev.filter((x) => x.id !== t.id));
-                      t.onRetry();
-                    }}
-                  >
-                    Retry
-                  </button>
-                )}
-              </div>
+          <div className="offline-toast-stack">
+            {offlineToasts.map(t => (
+              <Toast key={t.id} id={t.id} type={t.type} duration={6500}
+                onDismiss={id => setOfflineToasts(prev => prev.filter(item => item.id !== id))}
+                action={t.onRetry && { label: "Retry", onClick: () => {
+                  setOfflineToasts(prev => prev.filter(item => item.id !== t.id));
+                  t.onRetry();
+                } }}>
+                {t.message}
+              </Toast>
             ))}
           </div>
         )}
@@ -2278,8 +2274,9 @@ setCameraActive(true);
 
         {/* ══ MODALS (UNCHANGED) ══ */}
         {showDiscardModal && (
+          <ReportDialog label="Discard report">
           <div className="modal-backdrop" role="presentation">
-            <div className="modal-box modal-box-discard" role="dialog" aria-modal="true"
+            <div className="modal-box modal-box-discard"
               aria-labelledby="discard-title">
               <div className="modal-icon modal-icon-red"><FaExclamationTriangle /></div>
               <h3 id="discard-title">Discard report?</h3>
@@ -2292,6 +2289,7 @@ setCameraActive(true);
               </div>
             </div>
           </div>
+          </ReportDialog>
         )}
 
         {duplicateReview && !viewingMatch && (
@@ -2398,8 +2396,9 @@ setCameraActive(true);
         )}
 
         {showSubmitModal && (
+          <ReportDialog label="Submit report">
           <div className="modal-backdrop" role="presentation">
-            <div className="modal-box modal-box-confirm" role="dialog" aria-modal="true"
+            <div className="modal-box modal-box-confirm"
               aria-labelledby="confirm-title">
               <div className="modal-icon modal-icon-green"><FaCheckCircle /></div>
               <h3 id="confirm-title">Confirm Submission</h3>
@@ -2422,10 +2421,12 @@ setCameraActive(true);
               </div>
             </div>
           </div>
+          </ReportDialog>
         )}
 
       </div>
-    </div>,
+    </div>
+    </ReportDialog>,
     document.body
   );
 }

@@ -16,54 +16,84 @@ export const tokenStorage = {
   },
 };
 
-// ── Redirect on session expiry ─────────────────────────────────────────────────
-// NOTE: redirects to "/" not "/login" — App.jsx has no /login route.
-function redirectToLogin() {
+export function sessionClaims(token) {
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+}
+
+export function validAccess(token) {
+  const claims = sessionClaims(token);
+  return Boolean(claims?.sub && claims.role && claims.exp * 1000 > Date.now());
+}
+
+export function saveSession(access, refresh, profile) {
+  const claims = sessionClaims(access);
+  if (!claims?.sub) return;
+  const user = {
+    public_id: claims.sub,
+    id: profile?.id ?? claims.sub,
+    role: profile?.role ?? claims.role,
+    full_name: profile?.full_name,
+    email: profile?.email,
+  };
+  tokenStorage.setAccess(access);
+  if (refresh) tokenStorage.setRefresh(refresh);
+  localStorage.setItem("user", JSON.stringify(user));
+  window.dispatchEvent(new Event("session-change"));
+}
+
+export function clearSession() {
   tokenStorage.clear();
   localStorage.removeItem("user");
-  if (!window.location.pathname.startsWith("/dashboard") &&
-      !window.location.pathname.startsWith("/adminpanel")) return;
-  window.location.href = "/";
+  window.dispatchEvent(new Event("session-change"));
 }
 
-// ── Token refresh queue (prevents concurrent refresh storms) ──────────────────
-let isRefreshing       = false;
-let refreshSubscribers = [];
-
-function subscribeRefresh(cb) { refreshSubscribers.push(cb); }
-function notifyRefreshDone(token) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
-}
-
-async function attemptTokenRefresh() {
-  if (isRefreshing) return new Promise((res) => subscribeRefresh(res));
-  isRefreshing = true;
-  try {
-    const rt = tokenStorage.getRefresh();
-    if (!rt) return null;
-
-    const res = await fetch(`${BASE_URL}${API_PREFIX}/auth/refresh`, {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ refresh_token: rt }),
-    });
-
-    if (!res.ok) { redirectToLogin(); return null; }
-
-    const data     = await res.json();
-    const newToken = data?.data?.access_token ?? data?.access_token;
-    if (!newToken) { redirectToLogin(); return null; }
-
-    tokenStorage.setAccess(newToken);
-    notifyRefreshDone(newToken);
-    return newToken;
-  } catch {
-    redirectToLogin();
-    return null;
-  } finally {
-    isRefreshing = false;
-  }
+let pendingRefresh;
+export function attemptTokenRefresh(access = tokenStorage.getAccess()) {
+  const current = tokenStorage.getAccess();
+  if (access !== current) return Promise.resolve(current);
+  const refresh = tokenStorage.getRefresh();
+  if (pendingRefresh?.refresh === refresh) return pendingRefresh.promise;
+  const task = { refresh };
+  pendingRefresh = task;
+  task.promise = (async () => {
+    try {
+      if (!refresh) {
+        clearSession();
+        return null;
+      }
+      const response = await fetch(`${BASE_URL}${API_PREFIX}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refresh }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) {
+        if (response.status < 500 || !validAccess(current)) {
+          if (tokenStorage.getRefresh() === refresh) clearSession();
+        }
+        return null;
+      }
+      const body = await response.json();
+      const data = body.data ?? body;
+      if (tokenStorage.getRefresh() !== refresh) return tokenStorage.getAccess();
+      if (!validAccess(data.access_token) || !data.refresh_token) {
+        clearSession();
+        return null;
+      }
+      saveSession(data.access_token, data.refresh_token, data.user);
+      return data.access_token;
+    } catch {
+      if (tokenStorage.getRefresh() === refresh && !validAccess(current)) clearSession();
+      return null;
+    }
+  })().finally(() => {
+    if (pendingRefresh === task) pendingRefresh = undefined;
+  });
+  return task.promise;
 }
 
 function authHeaders(token) {
@@ -73,7 +103,7 @@ function authHeaders(token) {
 // ── Core request ──────────────────────────────────────────────────────────────
 async function request(endpoint, options = {}, _isRetry = false) {
   const controller = new AbortController();
-  const timeout    = setTimeout(() => controller.abort(), 30000);
+  const timeout    = setTimeout(() => controller.abort(), options.timeoutMs ?? 30000);
 
   try {
     const token = tokenStorage.getAccess();
@@ -94,7 +124,7 @@ console.log(">>> FETCH", `${BASE_URL}${API_PREFIX}${endpoint}`, "token:", token 
       const isAuthEndpoint = endpoint.startsWith("/auth/");
       if (!isAuthEndpoint) {
         clearTimeout(timeout);
-        const newToken = await attemptTokenRefresh();
+        const newToken = await attemptTokenRefresh(token);
         if (newToken) return request(endpoint, options, true);
         return { success: false, data: null, error: "Session expired. Please log in again." };
       }
@@ -104,6 +134,7 @@ console.log(">>> FETCH", `${BASE_URL}${API_PREFIX}${endpoint}`, "token:", token 
 
     if (response.status === 403) {
       return {
+        status: 403,
         success: false,
         data:    null,
         error:   data?.detail || "You don't have permission to access this resource.",
@@ -164,7 +195,7 @@ export async function requestRaw(endpoint, options = {}, _isRetry = false) {
       const isAuthEndpoint = endpoint.startsWith("/auth/");
       if (!isAuthEndpoint) {
         clearTimeout(timeout);
-        const nt = await attemptTokenRefresh();
+        const nt = await attemptTokenRefresh(token);
         if (nt) return requestRaw(endpoint, options, true);
         return { success: false, data: null, error: "Session expired.", status: 401, retryable: false };
       }
@@ -188,7 +219,7 @@ export async function requestRaw(endpoint, options = {}, _isRetry = false) {
 
 // ── Public api object ─────────────────────────────────────────────────────────
 export const api = {
-  get:    (url)               => request(url, { method: "GET" }),
+  get:    (url, options = {}) => request(url, { method: "GET", ...options }),
   post: (url, body, h = {}) => {
     const isForm = body instanceof URLSearchParams;
     return request(url, {
@@ -224,7 +255,7 @@ export const api = {
 
       if (response.status === 401 && !_isRetry) {
         clearTimeout(timeout);
-        const nt = await attemptTokenRefresh();
+        const nt = await attemptTokenRefresh(token);
         if (nt) return api.download(url, true);
         return { success: false, error: "Session expired. Please log in again." };
       }
@@ -277,7 +308,7 @@ export const api = {
 
       if (response.status === 401 && !_isRetry) {
         clearTimeout(timeout);
-        const nt = await attemptTokenRefresh();
+        const nt = await attemptTokenRefresh(token);
         if (nt) return api.upload(url, formData, true);
         return { success: false, data: null, error: "Session expired. Please log in again." };
       }

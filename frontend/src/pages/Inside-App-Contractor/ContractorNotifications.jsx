@@ -1,3 +1,5 @@
+import Toast, { ToastStack } from "../../components/Toast";
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import { resolveMediaUrl } from "../../utils/mediaUrl";
 
@@ -104,7 +106,6 @@ function useToasts() {
   const addToast = useCallback((title, message, type = "system") => {
     const id = Date.now();
     setToasts(prev => [...prev, { id, title, message, type }]);
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
   }, []);
 
   const removeToast = useCallback((id) => {
@@ -114,28 +115,14 @@ function useToasts() {
   return { toasts, addToast, removeToast };
 }
 
-function Toast({ toasts, onRemove }) {
-  return (
-    <div className="notif-toast-container">
-      {toasts.map(toast => {
-        const key  = resolveTypeKeyFromNotif(toast);
-        const cfg  = TYPE_CONFIG[key];
-        const Icon = cfg.icon;
-        return (
-          <div key={toast.id} className={`notif-toast ${cfg.cls}`}>
-            <div className="notif-toast-icon-wrap"><Icon size={16} /></div>
-            <div className="notif-toast-body">
-              <p className="notif-toast-title">{toast.title}</p>
-              <p className="notif-toast-message">{toast.message}</p>
-            </div>
-            <button className="notif-toast-close" onClick={() => onRemove(toast.id)}>
-              <X size={14} />
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
+function PageToasts({ toasts, onRemove }) {
+  return <ToastStack className="notif-toast-container">
+    {toasts.map(toast => (
+      <Toast key={toast.id} id={toast.id} type={toast.type} duration={4000} onDismiss={onRemove}>
+        {toast.title && <><strong>{toast.title}</strong><br /></>}{toast.message}
+      </Toast>
+    ))}
+  </ToastStack>;
 }
 
 function NotifCard({ notif, onView, onMarkRead, onDelete }) {
@@ -211,9 +198,10 @@ function ReportDetailModal({ report, loading, onClose }) {
   if (!report && !loading) return null;
 
   return (
+    <ReportDialog label="Report details" onClose={onClose}>
     <div className="notif-modal-overlay" onClick={onClose}>
       <div className="notif-modal" onClick={e => e.stopPropagation()}>
-        <button className="notif-modal-close" onClick={onClose}><X size={18} /></button>
+        <button className="notif-modal-close" aria-label="Close" onClick={onClose}><X size={18} /></button>
 
         {loading ? (
           <div className="notif-modal-loading">Loading report…</div>
@@ -283,6 +271,7 @@ function ReportDetailModal({ report, loading, onClose }) {
         )}
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -303,6 +292,7 @@ export default function ContractorNotifications() {
     loading,
     error,
     markAsRead,
+    openNotification,
     markAllAsRead,
     remove,
     refetch,
@@ -334,6 +324,7 @@ export default function ContractorNotifications() {
   // Contractor-specific view handler: navigate to the projects list for
   // actionable notifications; show a modal for removed-report notifications.
   const handleView = useCallback(async (notif) => {
+    if (notif.target_path && openNotification(notif)) return;
     markAsRead(notif.id);
 
     if (!notif.report_id) return;
@@ -354,7 +345,7 @@ export default function ContractorNotifications() {
     // For all other types, navigate to the contractor projects list.
     // The list already shows the relevant project state.
     navigate("/contractorpanel/projects");
-  }, [markAsRead, addToast, navigate]);
+  }, [markAsRead, openNotification, addToast, navigate]);
 
   const renderContent = () => {
     if (loading) {
@@ -387,7 +378,7 @@ export default function ContractorNotifications() {
 
   return (
     <>
-      <Toast toasts={toasts} onRemove={removeToast} />
+      <PageToasts toasts={toasts} onRemove={removeToast} />
 
       <div className="notifications-page contractor-notifications-page">
         <div className="notifications-inner">

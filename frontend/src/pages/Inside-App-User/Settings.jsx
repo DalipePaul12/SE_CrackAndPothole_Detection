@@ -1,3 +1,5 @@
+import Toast, { ToastStack } from "../../components/Toast";
+import ReportDialog from "../../components/ReportDialog";
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -28,25 +30,14 @@ import {
   Save,
 } from "lucide-react";
 
-function Toast({ toasts, removeToast }) {
-  return (
-    <div className="st-toast-container">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`st-toast st-toast--${t.type} ${t.hiding ? "st-toast--hiding" : ""}`}
-        >
-          {t.type === "success" && <Check size={16} />}
-          {t.type === "error" && <AlertTriangle size={16} />}
-          {t.type === "info" && <Info size={16} />}
-          <span>{t.message}</span>
-          <button className="st-toast__close" onClick={() => removeToast(t.id)}>
-            <X size={14} />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+function PageToasts({ toasts, removeToast }) {
+  return <ToastStack className="st-toast-container">
+    {toasts.map(toast => (
+      <Toast key={toast.id} id={toast.id} type={toast.type} duration={3800} onDismiss={removeToast}>
+        {toast.title && <><strong>{toast.title}</strong><br /></>}{toast.message}
+      </Toast>
+    ))}
+  </ToastStack>;
 }
 
 function Toggle({ checked, onChange, ariaLabel }) {
@@ -83,11 +74,8 @@ function Settings() {
   const [toasts, setToasts] = useState([]);
   const showToast = (message, type = "info") => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, message, type, hiding: false }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, hiding: true } : t)));
-      setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 300);
-    }, 3500);
+    setToasts((prev) => [...prev, { id, message, type }]);
+
   };
   const removeToast = (id) => setToasts((prev) => prev.filter((t) => t.id !== id));
 
@@ -188,7 +176,7 @@ function Settings() {
 
   return (
     <>
-      <Toast toasts={toasts} removeToast={removeToast} />
+      <PageToasts toasts={toasts} removeToast={removeToast} />
 
       <div className="st-container">
         <header className="st-header">
@@ -445,6 +433,7 @@ function Settings() {
 
       {/* ── Delete account modal (password re-entry) ──────────────── */}
       {showDeleteModal && createPortal(
+        <ReportDialog label="Delete account">
         <div
           className="st-del-overlay"
           onClick={() => { if (!deleteLoading) { setShowDeleteModal(false); setDeletePassword(""); setDeleteError(""); } }}
@@ -504,7 +493,8 @@ function Settings() {
               </button>
             </div>
           </div>
-        </div>,
+        </div>
+        </ReportDialog>,
         document.body
       )}
     </>

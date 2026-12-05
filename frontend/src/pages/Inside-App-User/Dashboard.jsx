@@ -330,7 +330,7 @@ function CitizenDashboard() {
   ], [pending, verified, inProgress, resolved]);
 
   return (
-    <div className="dashboard-container">
+    <div className="dashboard-container citizen-dashboard">
       <PredictiveAlert data={total} prevData={Math.max(0, total - 2)} />
 
       <div className="dashboard-summary">

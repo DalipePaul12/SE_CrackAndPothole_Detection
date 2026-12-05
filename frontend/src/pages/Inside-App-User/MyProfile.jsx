@@ -1,3 +1,5 @@
+import Toast, { ToastStack } from "../../components/Toast";
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
 import React, { useState, useEffect, useRef } from "react";
 import "./MyProfile.css";
@@ -35,25 +37,14 @@ const resolveMediaUrl = (url) => {
   return /^https?:\/\//i.test(url) ? url : `${BASE_URL}${url}`;
 };
 /* ─── Toast Component ─── */
-function Toast({ toasts, removeToast }) {
-  return (
-    <div className="toast-container">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`toast toast-${t.type} ${t.hiding ? "hiding" : ""}`}
-        >
-          {t.type === "success" && <FaCheckCircle />}
-          {t.type === "error" && <BiError />}
-          {t.type === "info" && <FaStar />}
-          <span>{t.message}</span>
-          <button className="toast-close" onClick={() => removeToast(t.id)}>
-            <FaTimes />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+function PageToasts({ toasts, removeToast }) {
+  return <ToastStack className="toast-container">
+    {toasts.map(toast => (
+      <Toast key={toast.id} id={toast.id} type={toast.type} duration={3800} onDismiss={removeToast}>
+        {toast.title && <><strong>{toast.title}</strong><br /></>}{toast.message}
+      </Toast>
+    ))}
+  </ToastStack>;
 }
 
 /* ─── Confidence Bar ─── */
@@ -200,11 +191,6 @@ const imageUrl = attachments[0]?.file_url
     };
   }, []);
 
-  useEffect(() => {
-    const fn = (e) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", fn);
-    return () => document.removeEventListener("keydown", fn);
-  }, [onClose]);
 
   const statusLabel = statusToStage(report.status).toUpperCase();
 
@@ -217,6 +203,7 @@ const imageUrl = attachments[0]?.file_url
   ];
 
   return (
+    <ReportDialog label="Report details" onClose={onClose}>
     <div
       className="modal-overlay"
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -371,6 +358,7 @@ const imageUrl = attachments[0]?.file_url
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -390,6 +378,7 @@ function ReputationModal({ score, onClose }) {
   }, []);
 
   return (
+    <ReportDialog label="Reputation" onClose={onClose}>
     <div
       className="modal-overlay"
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -440,6 +429,7 @@ function ReputationModal({ score, onClose }) {
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
@@ -510,16 +500,8 @@ function MyProfile() {
   /* Toast helpers */
   const showToast = (message, type = "info") => {
     const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type, hiding: false }]);
-    setTimeout(() => {
-      setToasts((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, hiding: true } : t))
-      );
-      setTimeout(
-        () => setToasts((prev) => prev.filter((t) => t.id !== id)),
-        300
-      );
-    }, 3000);
+    setToasts((prev) => [...prev, { id, message, type }]);
+
   };
   const removeToast = (id) =>
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -689,7 +671,7 @@ function MyProfile() {
 
   return (
     <>
-      <Toast toasts={toasts} removeToast={removeToast} />
+      <PageToasts toasts={toasts} removeToast={removeToast} />
 
       <div className="myprofile-container">
         {/* ── PROFILE HEADER ── */}

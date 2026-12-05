@@ -1,5 +1,7 @@
 import { api } from "./client";
 
+export const getNotificationCount = () => api.get("/notifications/count");
+
 export const getNotifications = async (limit = 50) => {
   const res = await api.get(`/notifications?limit=${limit}`);
   if (!res?.success) {
@@ -45,8 +47,8 @@ export const clearAllNotifications = async () => {
   };
 };
 
-export const sendNotification = async ({ user_id, report_id, title, message, type = "info" }) => {
-  const res = await api.post("/notifications/send", { user_id, report_id, title, message, type });
+export const sendNotification = async ({ user_id, role, event_key, report_id, title, message, type = "info" }) => {
+  const res = await api.post("/notifications/send", { user_id, role, event_key, report_id, title, message, type });
   return {
     success: res?.success ?? false,
     data: res?.data ?? null,

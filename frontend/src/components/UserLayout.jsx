@@ -1,75 +1,44 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
+import { useState, useEffect, useCallback } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import Toast from "./Toast";
 import UserSidebar from "./UserSidebar";
 import BottomTabBar from "./BottomTabBar";
 import AppHeader from "./AppHeader";
 import ChatbotWidget from "./ChatbotWidget";
-import { useAuth } from "../hooks/useAuth";
+import { useAuthContext } from "../pages/Contexts/AuthContext";
 import { useNotifications } from "../pages/Contexts/NotificationContext";
 import { useOfflineQueue } from "../hooks/useOfflineQueue";
 import { invalidateReportsCache } from "../hooks/useReports";
 import CreateReport from "../pages/Inside-App-User/CreateReport";
 import "./UserLayout.css";
 
-const TYPE_ICON = {
-  success: "✅",
-  warning: "⚠️",
-  error:   "❌",
-  info:    "🔔",
-};
-
-function NotificationToast({ notif, onDismiss }) {
-  const navigate = useNavigate();
-  const icon = TYPE_ICON[notif?.type] ?? "🔔";
-
-  const handleClick = () => {
-    onDismiss();
-    navigate("/dashboard/notifications");
-  };
-
-  return (
-    <div className={`notif-toast notif-toast--${notif?.type ?? "info"}`} role="alert">
-      <span className="notif-toast-icon">{icon}</span>
-      <div className="notif-toast-body" onClick={handleClick}>
-        <p className="notif-toast-title">{notif?.title}</p>
-        <p className="notif-toast-msg">{notif?.message}</p>
-      </div>
-      <button className="notif-toast-close" onClick={onDismiss} aria-label="Dismiss">×</button>
-    </div>
-  );
-}
-
 function UserLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 1024);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < NAVIGATION_BREAKPOINT);
   const [toasts, setToasts] = useState([]);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [queuedReviewOpen, setQueuedReviewOpen] = useState(false);
-  const timerRef = useRef({});
+  const navigate = useNavigate();
 
-  const { user } = useAuth();
-  const { liveNotification } = useNotifications();
+  const { user } = useAuthContext();
+  const { liveNotification, openNotification } = useNotifications();
   const { confirmationItems } = useOfflineQueue({
     userId: user?.public_id ?? user?.id,
     onResult: ({ success }) => { if (success) invalidateReportsCache(); },
   });
 
-  useEffect(() => {
-    if (!liveNotification) return;
-    const id = liveNotification._ts;
-    setToasts(prev => [...prev, { ...liveNotification, _toastId: id }]);
-    timerRef.current[id] = setTimeout(() => dismissToast(id), 5000);
-    return () => clearTimeout(timerRef.current[id]);
-  }, [liveNotification]);
+  const [lastNotification, setLastNotification] = useState(null);
+  if (liveNotification && lastNotification !== liveNotification) {
+    setLastNotification(liveNotification);
+    setToasts(prev => [...prev, { ...liveNotification, toastKey: (prev.at(-1)?.toastKey ?? 0) + 1 }]);
+  }
 
-  const dismissToast = (id) => {
-    clearTimeout(timerRef.current[id]);
-    setToasts(prev => prev.filter(t => t._toastId !== id));
-  };
+  const dismissToast = id => setToasts(prev => prev.filter(toast => toast.toastKey !== id));
 
   useEffect(() => {
     const handleResize = () => {
-      const mobile = window.innerWidth < 1024;
+      const mobile = window.innerWidth < NAVIGATION_BREAKPOINT;
       if (mobile) {
         setIsCollapsed(true);
         setIsSidebarOpen(false);
@@ -130,11 +99,13 @@ return (
       {toasts.length > 0 && (
         <div className="notif-toast-stack">
           {toasts.map(t => (
-            <NotificationToast
-              key={t._toastId}
-              notif={t}
-              onDismiss={() => dismissToast(t._toastId)}
-            />
+            <Toast key={t.toastKey} id={t.toastKey} type={t.type} onDismiss={dismissToast}
+              action={{ label: "View update", onClick: () => {
+                dismissToast(t.toastKey);
+                if (!openNotification(t)) navigate("/dashboard/notifications");
+              } }}>
+              <strong>{t.title}</strong><br />{t.message}
+            </Toast>
           ))}
         </div>
       )}

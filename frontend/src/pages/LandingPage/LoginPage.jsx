@@ -1,5 +1,6 @@
+import ReportDialog from "../../components/ReportDialog";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./LoginPage.css";
 
 import ConfirmChangesModal from "../PopUps/ConfirmChangesModal.jsx";
@@ -17,8 +18,11 @@ import { api } from "../../api/client";
 import { useAuthContext }  from "../Contexts/AuthContext.jsx";
 import { getDefaultRoute } from "../../hooks/useAuth.js";
 
+import { notificationTarget } from "../../utils/notificationTarget";
+
 function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { saveLogin } = useAuthContext();
 
   const [step, setStep] = useState("credentials");
@@ -61,7 +65,8 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
     setStep("credentials");
     setResendKey(0);
     const role = data.user?.role;
-    navigate(getDefaultRoute(role));
+    const target = notificationTarget(new URLSearchParams(search).get("redirect"), role);
+    navigate(target || getDefaultRoute(role), { replace: Boolean(target) });
   };
 
   const handleLoginSubmit = async (e) => {
@@ -201,6 +206,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
 
   return (
     <>
+      <ReportDialog label="Log in">
       <div className="login-overlay" onClick={onClose}>
         <div className="login-content" onClick={(e) => e.stopPropagation()}>
           <button className="login-close-btn" onClick={onClose} aria-label="Close login modal">
@@ -419,6 +425,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
           </div>
         </div>
       </div>
+      </ReportDialog>
 
       {showErrorModal && (
         <ConfirmChangesModal

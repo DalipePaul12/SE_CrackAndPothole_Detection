@@ -5,6 +5,8 @@ import SeverityBadge from "../../components/SeverityBadge.jsx";
 import { useContractorProjects } from "../../hooks/useContractorProjects.js";
 import "./ContractorDashboard.css";
 
+const DAMAGE_COLORS = ["#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#14b8a6", "#f43f5e"];
+
 const fmtDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—";
 
@@ -29,7 +31,7 @@ export default function ContractorDashboard() {
     const thisMonth = now.getMonth();
     const thisYear  = now.getFullYear();
 
-let pending = 0, active = 0, completedThisMonth = 0;
+    let pending = 0, active = 0, completedThisMonth = 0;
     let turnaroundSum = 0, turnaroundCount = 0;
     for (const p of projects) {
       const s = p.status?.toUpperCase();
@@ -53,9 +55,6 @@ let pending = 0, active = 0, completedThisMonth = 0;
     const avgTurnaroundDays = turnaroundCount > 0 ? Math.round(turnaroundSum / turnaroundCount) : null;
     return { pending, active, completedThisMonth, avgTurnaroundDays };
   }, [projects]);
-/* Severity + monthly-completion breakdown for the performance charts */
-const DAMAGE_COLORS = ["#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#14b8a6", "#f43f5e"];
-
   const chartData = useMemo(() => {
     let critical = 0, nonCritical = 0;
     const monthCounts = new Map();
@@ -63,10 +62,10 @@ const DAMAGE_COLORS = ["#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#14b8a6", "#
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      monthCounts.set(d.toLocaleDateString(undefined, { month: "short" }), 0);
+      monthCounts.set(d.getFullYear() * 12 + d.getMonth(), { label: d.toLocaleDateString(undefined, { month: "short" }), count: 0 });
     }
 
-for (const p of projects) {
+    for (const p of projects) {
       const report = getReport(p);
       const sev = (report.ai_severity ?? "").toLowerCase();
       if (sev === "critical") critical++;
@@ -80,13 +79,13 @@ for (const p of projects) {
       if (p.status?.toUpperCase() === "COMPLETED") {
         const d = p.actual_completion_date ? new Date(p.actual_completion_date) : null;
         if (d) {
-          const label = d.toLocaleDateString(undefined, { month: "short" });
-          if (monthCounts.has(label)) monthCounts.set(label, monthCounts.get(label) + 1);
+          const month = monthCounts.get(d.getFullYear() * 12 + d.getMonth());
+          if (month) month.count++;
         }
       }
     }
 
-const months = [...monthCounts.entries()].map(([label, count]) => ({ label, count }));
+    const months = [...monthCounts.values()];
     const maxMonthly = Math.max(1, ...months.map((m) => m.count));
     const sevTotal = Math.max(1, critical + nonCritical);
 
@@ -155,7 +154,7 @@ const months = [...monthCounts.entries()].map(([label, count]) => ({ label, coun
           </div>
         </div>
 
-<div className="c-stat-card c-stat-card--done">
+        <div className="c-stat-card c-stat-card--done">
           <div className="c-stat-icon-wrap">
             <CheckCircle2 size={22} aria-hidden="true" />
           </div>
@@ -210,7 +209,7 @@ const months = [...monthCounts.entries()].map(([label, count]) => ({ label, coun
             </div>
           </div>
 
-<div className="c-dash-section c-perf-card">
+          <div className="c-dash-section c-perf-card">
             <div className="c-dash-section-header">
               <h2 className="c-dash-section-title">
                 <TrendingUp size={16} aria-hidden="true" /> Completions — Last 6 Months
@@ -295,14 +294,14 @@ const months = [...monthCounts.entries()].map(([label, count]) => ({ label, coun
           </div>
         )}
 
-{!loading && recent.length > 0 && (
+        {!loading && recent.length > 0 && (
           <ul className="c-dash-project-list">
             {recent.map((project) => {
               const report = getReport(project);
               const status = project.status?.toUpperCase();
               const sevClass = toClass(report.ai_severity ?? "");
               return (
-<li key={project.id} className={`c-dash-project-row c-sev-${sevClass}`}>
+                <li key={project.id} className={`c-dash-project-row c-sev-${sevClass}`}>
                   <Link
                     to={`/contractorpanel/projects/${project.id}`}
                     state={{ project }}

@@ -11,7 +11,7 @@ function ConfirmChangesModal({
   onCancel,
   variant = "default",
   hideCancel = false,
-  nativeDialog = false,
+  escapeDismiss = false,
 }) {
   const icon =
     variant === "danger"  ? <AlertTriangle  size={28} className="ccm-icon danger"  /> :
@@ -44,7 +44,7 @@ function ConfirmChangesModal({
   );
 
   return createPortal(
-    nativeDialog ? <ReportDialog label={title} onClose={close}>{content}</ReportDialog> : content,
+    <ReportDialog label={title} onEscape={escapeDismiss ? close : null}>{content}</ReportDialog>,
     document.body,
   );
 }

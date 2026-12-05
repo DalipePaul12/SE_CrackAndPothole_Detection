@@ -1,3 +1,4 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback } from "react";
 import { Outlet } from "react-router-dom";
 import ContractorSidebar from "./ContractorSidebar";
@@ -6,11 +7,11 @@ import ContractorBottomNav from "./ContractorBottomNav";
 import "./ContractorLayout.css";
 
 function ContractorLayout() {
-  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 1024);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < NAVIGATION_BREAKPOINT);
 
   useEffect(() => {
     const handleResize = () => {
-      const mobile = window.innerWidth < 1024;
+      const mobile = window.innerWidth < NAVIGATION_BREAKPOINT;
       setIsCollapsed(mobile);
     };
     window.addEventListener("resize", handleResize);

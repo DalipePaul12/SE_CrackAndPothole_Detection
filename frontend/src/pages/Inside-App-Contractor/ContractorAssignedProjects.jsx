@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -31,12 +32,10 @@ function DeclineModal({ project, onConfirm, onCancel, loading, error }) {
   const report = getReport(project);
 
   return createPortal(
+    <ReportDialog label="Decline project" onEscape={loading ? null : onCancel}>
     <div
       className="cap-overlay"
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="decline-title"
+      onClick={loading ? undefined : onCancel}
     >
       <div className="cap-modal" onClick={(e) => e.stopPropagation()}>
         <button className="cap-modal-close" onClick={onCancel} aria-label="Close">
@@ -87,7 +86,8 @@ function DeclineModal({ project, onConfirm, onCancel, loading, error }) {
           </button>
         </div>
       </div>
-    </div>,
+    </div>
+    </ReportDialog>,
     document.body
   );
 }

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { EvidencePhotoPreview, EvidencePhotoViewer } from "../pages/Inside-App-User/EvidencePhoto";
 import { normalizePrediction } from "./SegmentationMask";
-import { useNativeDialog } from "./ReportDialog";
+import ReportDialog from "./ReportDialog";
 import { resolveMediaUrl } from "../utils/mediaUrl";
 import "./ReportEvidence.css";
 
@@ -75,7 +75,6 @@ function VideoDetectionFrames({ frames, onExpand }) {
 export default function ReportEvidence({ report, compact = false, showProof = false }) {
   const [selected, setSelected] = useState(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const dialogRef = useRef(null);
   const playerRef = useRef(null);
   const video = submissionMedia(report).find((item) => item.media_type === "video" && item.file_url);
   const photos = submissionMedia(report)
@@ -114,7 +113,6 @@ export default function ReportEvidence({ report, compact = false, showProof = fa
   const index = group.findIndex(({ id }) => id === selected);
   const current = group[index];
   const allDetections = photos.flatMap((photo) => photo.analysis.allDetections);
-  useNativeDialog(dialogRef, galleryOpen);
 
   if (!photos.length && !video) return null;
   const gallery = (
@@ -162,8 +160,8 @@ export default function ReportEvidence({ report, compact = false, showProof = fa
             </>}
           </button>
           {galleryOpen && createPortal(
-            <dialog ref={dialogRef} className="adm-modal report-evidence-dialog" aria-label={videoUrl ? "Report video" : "Report evidence gallery"}
-              onCancel={(event) => { event.preventDefault(); setGalleryOpen(false); }}>
+            <ReportDialog className="adm-modal report-evidence-dialog" label={videoUrl ? "Report video" : "Report evidence gallery"}
+              onClose={() => setGalleryOpen(false)}>
               <div className="report-evidence-dialog-bar">
                 {videoUrl && <strong>Report video</strong>}
                 <button type="button" className="report-evidence-dialog-close"
@@ -181,7 +179,7 @@ export default function ReportEvidence({ report, compact = false, showProof = fa
                   }} />}
                 </>
               ) : gallery}
-            </dialog>, document.body,
+            </ReportDialog>, document.body,
           )}
         </>
       ) : gallery}

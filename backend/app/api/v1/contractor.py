@@ -18,7 +18,7 @@ from app.models.repair_review import RepairReview, RepairReviewPhoto
 from app.models.report import Report
 from app.models.user import User
 from app.services import repair_service
-from app.services.notification_service import notify
+from app.services.notification_service import queue_report_event
 
 router = APIRouter(prefix="/contractor", tags=["Contractor"])
 
@@ -97,49 +97,6 @@ _PROJECT_LOAD_OPTIONS = [
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-
-async def _notify_admin(
-    db: AsyncSession,
-    project: Project,
-    title: str,
-    message: str,
-    notification_type: NotificationType,
-) -> None:
-    """Notify assigned_admin_id if set; otherwise notify all admins/superadmins."""
-    if project.assigned_admin_id is not None:
-        result = await db.execute(
-            select(User).where(User.id == project.assigned_admin_id)
-        )
-        admin = result.scalar_one_or_none()
-        if admin:
-            await notify(
-                db,
-                user_id=admin.id,
-                title=title,
-                message=message,
-                type=notification_type,
-                report_id=project.report_id,
-                email=admin.email,
-            )
-    else:
-        result = await db.execute(
-            select(User).where(
-                User.role.in_([UserRole.admin, UserRole.superadmin]),
-                User.is_active.is_(True),
-            )
-        )
-        admins = result.scalars().all()
-        for admin in admins:
-            await notify(
-                db,
-                user_id=admin.id,
-                title=title,
-                message=message,
-                type=notification_type,
-                report_id=project.report_id,
-                email=admin.email,
-            )
-
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
@@ -227,6 +184,7 @@ async def get_contractor_project(
 @router.post("/projects/{project_id}/accept")
 async def accept_project(
     project_id: int,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_contractor),
 ):
@@ -267,12 +225,9 @@ async def accept_project(
     await db.commit()
     await db.refresh(project)
 
-    await _notify_admin(
-        db,
-        project,
-        title=f"Project #{project.id} accepted",
-        message=f"Contractor {current_user.full_name or current_user.email} has accepted project #{project.id}.",
-        notification_type=NotificationType.info,
+    await queue_report_event(
+        db, background_tasks, locked_report, project=project, title="Repair assignment accepted",
+        message=f"The contractor accepted project #{project.id}.",
     )
 
     return project
@@ -282,6 +237,7 @@ async def accept_project(
 async def decline_project(
     project_id: int,
     body: DeclineBody,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_contractor),
 ):
@@ -319,15 +275,10 @@ async def decline_project(
     await db.commit()
     await db.refresh(project)
 
-    await _notify_admin(
-        db,
-        project,
-        title=f"Project #{project.id} declined",
-        message=(
-            f"Contractor {current_user.full_name or current_user.email} "
-            f"declined project #{project.id}. Reason: {body.reason}"
-        ),
-        notification_type=NotificationType.warning,
+    await queue_report_event(
+        db, background_tasks, locked_report, project=project, previous_contractor_id=old_contractor_id,
+        title="Repair assignment declined", message=f"The contractor declined project #{project.id}.",
+        type=NotificationType.warning,
     )
 
     return project
@@ -380,18 +331,11 @@ async def complete_project(
         notes=notes.strip(), materials=parsed_materials, actual_cost=actual_cost, photos=proof_photos,
     )
     db.add(review)
-    admin_ids = await db.scalars(select(User.id).where(
-        User.role.in_([UserRole.admin, UserRole.superadmin]), User.is_active.is_(True),
-    ))
-    recipients = list(admin_ids)
-    if project.assigned_admin_id in recipients:
-        recipients = [project.assigned_admin_id]
-    for user_id in recipients:
-        repair_service.add_notification(
-            db, background_tasks, user_id, report.id, "Repair proof ready for review",
-            f"Review the repair photos for report #{report.id}.", NotificationType.info,
-        )
     await db.flush()
     attempt_id = review.id
     await db.commit()
+    await queue_report_event(
+        db, background_tasks, report, project=project, event_key=f"repair-proof:{attempt_id}",
+        title="Repair proof submitted", message=f"Repair proof for report #{report.id} is awaiting admin review.",
+    )
     return {"id": attempt_id, "status": repair_service.PENDING_REVIEW}

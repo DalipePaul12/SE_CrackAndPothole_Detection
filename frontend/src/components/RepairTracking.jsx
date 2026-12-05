@@ -5,7 +5,7 @@ import "./RepairTracking.css";
 
 const root = "/repair-tracking";
 
-function useTracking(url) {
+function useTracking(url, expectsList = false) {
   const [version, refresh] = React.useReducer(n => n + 1, 0);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -16,11 +16,11 @@ function useTracking(url) {
     setError("");
     api.get(url).then(res => {
       if (!active) return;
-      if (res.success) setData(res.data);
-      else setError(String(res.error || "Could not load repairs."));
+      if (res.success && (!expectsList || Array.isArray(res.data))) setData(res.data);
+      else setError(String(res.error || "Could not load repairs. Please try again."));
     });
     return () => { active = false; };
-  }, [url, version]);
+  }, [url, version, expectsList]);
   async function save(request, confirmation) {
     if (busy) return;
     setBusy(true);
@@ -37,20 +37,21 @@ function useTracking(url) {
   return { data, error, message, save, busy, refresh };
 }
 
-function Feedback({ view }) {
-  if (view.error) return <p role="alert">{view.error} <button onClick={view.refresh}>Retry</button></p>;
+export function RepairFeedback({ view }) {
+  if (view.error) return <div className="repair-error"><p role="alert">{view.error}</p><button type="button" onClick={view.refresh}>Retry</button></div>;
   if (view.message) return <p role="status">{view.message}</p>;
   return view.data === null ? <p role="status">Loading repairs…</p> : null;
 }
 
 function Photos({ urls, label }) {
+  if (!urls?.length) return null;
   return <div className="repair-photos">{urls?.map((url, i) => <a key={url} href={resolveMediaUrl(url)} target="_blank" rel="noreferrer">
     <img loading="lazy" src={resolveMediaUrl(url)} alt={label + " " + (i + 1)} /></a>)}</div>;
 }
 
 export function ResidentRepairs() {
-  const followed = useTracking(root + "/following");
-  const schedule = useTracking(root + "/schedule");
+  const followed = useTracking(root + "/following", true);
+  const schedule = useTracking(root + "/schedule", true);
   useEffect(() => {
     window.addEventListener("report-follow-changed", followed.refresh);
     return () => window.removeEventListener("report-follow-changed", followed.refresh);
@@ -67,21 +68,23 @@ export function ResidentRepairs() {
     groups.get(row.scheduled_date).push(row);
   }
   return <div id="repair-tracking" className="repair-tracking repair-columns">
-    <section><h3>Followed reports</h3><Feedback view={followed} />
-      {followed.data?.length === 0 && <p>You can follow nearby damage when creating a report.</p>}
+    <section aria-labelledby="repair-followed-heading"><h3 id="repair-followed-heading">Followed reports</h3><RepairFeedback view={followed} />
+      {!followed.error && followed.data?.length === 0 && <p className="repair-empty">No followed reports yet. You can follow nearby damage when creating a report.</p>}
       {followed.data?.map(r => <article key={r.id}><strong>#{r.id} · {[r.street_name, r.barangay].filter(Boolean).join(", ")}</strong>
         <p>{r.status.replaceAll("_", " ")}{r.scheduled_date && " · " + r.scheduled_date}</p>
         <Photos urls={r.photos} label="Approved repair photo" />
         <button disabled={followed.busy} onClick={() => followed.save(() => api.delete(root + "/" + r.id + "/follow"))}>Unfollow</button>
       </article>)}
     </section>
-    <section><h3>Upcoming repairs</h3><Feedback view={schedule} />
-      <div className="repair-fields"><label>Barangay<select value={barangay} onChange={e => setBarangay(e.target.value)}>
-        <option value="">All barangays</option>{[...new Set(schedule.data?.map(r => r.barangay).filter(Boolean))].sort().map(b => <option key={b}>{b}</option>)}</select></label>
-        <label>Street<input type="search" value={street} onChange={e => setStreet(e.target.value)} /></label></div>
-      {schedule.data && !groups.size && <p>No upcoming repairs match.</p>}
-      {[...groups].map(([day, rows]) => <article key={day}><strong>{day}</strong>
-        {rows.map(r => <p key={r.id}>#{r.id} · {[r.street_name, r.barangay].filter(Boolean).join(", ")}</p>)}</article>)}
+    <section aria-labelledby="repair-schedule-heading"><h3 id="repair-schedule-heading">Upcoming repairs</h3><RepairFeedback view={schedule} />
+      {!schedule.error && schedule.data && (schedule.data.length ? <>
+        <div className="repair-fields"><label>Barangay<select value={barangay} onChange={e => setBarangay(e.target.value)}>
+          <option value="">All barangays</option>{[...new Set(schedule.data.map(r => r.barangay).filter(Boolean))].sort().map(b => <option key={b}>{b}</option>)}</select></label>
+          <label>Street<input type="search" value={street} onChange={e => setStreet(e.target.value)} /></label></div>
+        {!groups.size && <p className="repair-empty">No upcoming repairs match these filters.</p>}
+        {[...groups].map(([day, rows]) => <article key={day}><strong><time dateTime={day}>{day}</time></strong>
+          {rows.map(r => <p key={r.id}>#{r.id} · {[r.street_name, r.barangay].filter(Boolean).join(", ")}</p>)}</article>)}
+      </> : <p className="repair-empty">No upcoming repairs are scheduled.</p>)}
     </section></div>;
 }
 
@@ -90,7 +93,7 @@ export function AdminRepairTracking({ report }) {
   const view = useTracking(path + "/details");
   const closed = report.status === "resolved";
   const pending = view.data?.inspections.find(i => !i.result);
-  return <section className="repair-tracking vmr-card vmr-card--full"><h3>Repair tracking</h3><Feedback view={view}/>
+  return <section className="repair-tracking vmr-card vmr-card--full"><h3>Repair tracking</h3><RepairFeedback view={view}/>
     {view.data && <>
       {view.data.source_report && <p>Inspection follow-up for <a href={`/adminpanel/managereports?report=${view.data.source_report}`}>report #{view.data.source_report}</a></p>}
       {view.data.has_project && ["pending","verified","assigned","in_progress"].includes(report.status) &&

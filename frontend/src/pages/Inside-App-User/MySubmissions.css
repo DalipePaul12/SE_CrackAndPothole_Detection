@@ -451,7 +451,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
-  z-index: 200;
+  z-index: var(--z-drawer);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-6px);
@@ -1437,7 +1437,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   padding: 16px;
-  z-index: 100;
+  z-index: var(--z-sticky);
   box-shadow: var(--shadow-lg);
   font-size: 0.84rem;
   color: var(--subtext);
@@ -1827,7 +1827,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.92);
-  z-index: 99999;
+  z-index: var(--z-content);
   display: flex;
   align-items: center;
   justify-content: center;

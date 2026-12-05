@@ -1,0 +1,44 @@
+.system-sample { max-width: 66rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); line-height: 1.55; color: var(--text); }
+.sample-heading, .sample-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.system-sample > section { padding-block: var(--space-8); border-top: 1px solid var(--border-strong); }
+.system-sample h1 { font-size: clamp(1.75rem, 5vw, var(--type-title)); }
+.system-sample h2 { font-size: var(--type-heading); margin-bottom: var(--space-3); }
+.sample-heading { padding-bottom: var(--space-6); }
+.sample-heading p, .sample-nav + p { color: var(--text-muted); }
+.system-sample button { min-height: 44px; padding: var(--space-2) var(--space-3); font: inherit; border: 1px solid var(--input-border); background: var(--card); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; }
+.system-sample button:hover { background: var(--card-hover); }
+.system-sample button.sample-primary, .system-sample button[aria-pressed=true] { background: var(--primary); color: var(--text-inverse); }
+.system-sample :focus-visible { outline: 3px solid var(--input-focus); outline-offset: 2px; }
+.sample-tools { justify-content: flex-start; }
+.sample-swatches { display: grid; grid-template-columns: repeat(auto-fit,minmax(8rem,1fr)); gap: var(--space-3); list-style: none; }
+.sample-swatches li { display: flex; align-items: center; gap: var(--space-2); }
+.sample-swatches i { width: 1.75rem; height: 1.75rem; border: 1px solid var(--input-border); border-radius: var(--radius-sm); }
+.sample-tabs { display: flex; flex-wrap: wrap; margin-top: var(--space-6); }
+.sample-tabs button { border: 0; background: transparent; border-radius: 0; border-bottom: 3px solid transparent; }
+.sample-tabs [aria-selected=true] { border-bottom-color: var(--primary); font-weight: 700; }
+.system-sample [role=tabpanel] { background: var(--card); padding: var(--space-4); }
+.system-sample table { border-collapse: collapse; width: 100%; }
+.system-sample caption, .system-sample th, .system-sample td { text-align: left; padding: var(--space-2); }
+.system-sample tr { border-bottom: 1px solid var(--border); }
+.sample-status { font-weight: 650; }
+.system-sample .sb-severity { border: 1px solid currentColor; }
+.system-sample .sb-pill.sb-severity--low, .system-sample .sb-pill.sb-severity--non-critical { color: var(--severity-minor); background: var(--success-bg); }
+.system-sample .sb-pill.sb-severity--moderate { color: var(--severity-moderate); background: var(--warning-bg); }
+.system-sample .sb-pill.sb-severity--high { color: var(--severity-severe); background: var(--danger-bg); }
+.system-sample .sb-pill.sb-severity--critical { color: var(--severity-critical); background: var(--severity-critical-bg); }
+.sample-nav { display: grid; grid-template-columns: repeat(5,1fr); max-width: 28rem; }
+.sample-nav button { display: grid; justify-items: center; gap: var(--space-1); padding-inline: 0; min-width: 0; font-size: .75rem; }
+.sample-toasts { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-toast); width: min(25rem, calc(100% - 2rem)); display: grid; gap: var(--space-2); }
+.system-sample form, .system-sample label { display: grid; gap: var(--space-2); }
+.system-sample form { gap: var(--space-4); }
+.system-sample :is(input,select,textarea) { min-width: 0; width: 100%; padding: var(--space-3); font-size: var(--type-body); border: 1px solid var(--input-border); border-radius: var(--radius-sm); }
+@media (width < 768px) {
+  .system-sample table, .system-sample tbody, .system-sample tr { display: block; }
+  .system-sample thead { position: absolute; clip-path: inset(50%); }
+  .system-sample td { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+  .system-sample td::before { content: attr(data-label); color: var(--subtext); }
+  .system-sample tr { padding-block: var(--space-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .system-sample *, .system-sample *::before, .system-sample *::after { animation: none; transition: none; }
+}

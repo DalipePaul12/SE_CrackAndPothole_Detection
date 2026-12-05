@@ -1,8 +1,11 @@
+import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
+import ReportDialog from "./ReportDialog";
+import ConfirmChangesModal from "../pages/PopUps/ConfirmChangesModal";
 import "./ContractorBottomNav.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
-import { useNotifications } from "../hooks/useNotifications";
+import { useNotifications } from "../pages/Contexts/NotificationContext";
 import { tokenStorage } from "../api/client";
 
 import {
@@ -14,8 +17,7 @@ const navItems = [
   { to: "/contractorpanel/dashboard",     icon: LayoutDashboard, label: "Dashboard"     },
   { to: "/contractorpanel/projects",      icon: ClipboardList,   label: "Projects"      },
   { to: "/contractorpanel/map",           icon: Map,             label: "Map"           },
-  { to: "/contractorpanel/completed",     icon: CheckSquare,     label: "Completed"     },
-  { to: "/contractorpanel/notifications", icon: Bell,            label: "Notifications" },
+  { to: "/contractorpanel/notifications", icon: Bell,            label: "Alerts" },
 ];
 
 function ContractorBottomNav() {
@@ -23,18 +25,27 @@ function ContractorBottomNav() {
   const navigate = useNavigate();
   const { isDark, toggle } = useDarkMode();
   const { unreadCount } = useNotifications();
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   useEffect(() => {
     setIsMoreOpen(false);
+    setConfirmLogout(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    document.body.style.overflow = isMoreOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [isMoreOpen]);
+    const desktop = window.matchMedia('(min-width: ' + NAVIGATION_BREAKPOINT + 'px)');
+    const closeOnDesktop = event => {
+      if (event.matches) {
+        setIsMoreOpen(false);
+        setConfirmLogout(false);
+      }
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
 
-  const isMoreActive = location.pathname.startsWith("/contractorpanel/profile");
+  const isMoreActive = ["/contractorpanel/profile", "/contractorpanel/completed"].includes(location.pathname);
 
   const handleLogout = () => {
     tokenStorage.clear();
@@ -81,13 +92,13 @@ function ContractorBottomNav() {
       </nav>
 
       {isMoreOpen && (
-        <>
+        <ReportDialog label="More options" onClose={() => setIsMoreOpen(false)}>
           <div
             className="contractor-bottom-sheet-backdrop"
             onClick={() => setIsMoreOpen(false)}
             aria-hidden="true"
           />
-          <div className="contractor-bottom-sheet" role="dialog" aria-label="More options">
+          <div className="contractor-bottom-sheet">
             <div className="contractor-bottom-sheet-header">
               <span>More</span>
               <button
@@ -99,6 +110,11 @@ function ContractorBottomNav() {
                 <X size={18} />
               </button>
             </div>
+
+            <Link to="/contractorpanel/completed" className="contractor-bottom-sheet-item">
+              <CheckSquare size={20} />
+              <span>Completed</span>
+            </Link>
 
             <Link to="/contractorpanel/profile" className="contractor-bottom-sheet-item">
               <UserCircle size={20} />
@@ -113,13 +129,16 @@ function ContractorBottomNav() {
             <button
               type="button"
               className="contractor-bottom-sheet-item contractor-bottom-sheet-logout"
-              onClick={handleLogout}
+              onClick={() => setConfirmLogout(true)}
             >
               <LogOut size={20} />
               <span>Logout</span>
             </button>
           </div>
-        </>
+          {confirmLogout && <ConfirmChangesModal title="Log Out?"
+            message="You will be signed out of this session." confirmText="Log Out"
+            variant="info" onConfirm={handleLogout} onCancel={() => setConfirmLogout(false)} />}
+        </ReportDialog>
       )}
     </>
   );

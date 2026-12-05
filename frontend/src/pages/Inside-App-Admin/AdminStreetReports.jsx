@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import React, { useEffect, useState, useCallback } from "react";
 import "./AdminStreetReports.css";
@@ -481,9 +482,10 @@ function StreetReportModal({ report: r, onClose }) {
     r.exact_address || r.street_name || r.location_address || "—";
 
   return (
+    <ReportDialog label="Street reports" onClose={onClose}>
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={onClose}>
+        <button className="modal-close-btn" aria-label="Close" onClick={onClose}>
           <X size={20} />
         </button>
         <h3 className="modal-title">Report Details</h3>
@@ -563,6 +565,7 @@ function StreetReportModal({ report: r, onClose }) {
         </div>
       </div>
     </div>
+    </ReportDialog>
   );
 }
 

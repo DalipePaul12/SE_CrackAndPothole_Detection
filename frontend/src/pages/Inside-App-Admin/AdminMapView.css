@@ -373,7 +373,7 @@
 .amv-legend {
   position: absolute;
   bottom: 1.2rem; left: 1rem;
-  z-index: 800;
+  z-index: var(--z-sticky);
   background: var(--card);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
@@ -402,7 +402,7 @@
 .amv-draw-hint {
   position: absolute;
   top: 16px; left: 50%; transform: translateX(-50%);
-  z-index: 1001;
+  z-index: var(--z-sticky);
   background: var(--primary);
   color: #fff;
   padding: 8px 18px; border-radius: 20px;
@@ -430,7 +430,7 @@
   transform: translateX(100%);
   transition: transform 0.28s cubic-bezier(0.4,0,0.2,1),
               background 0.3s, border-color 0.3s;
-  z-index: 900;
+  z-index: var(--z-drawer);
   display: flex; flex-direction: column;
   overflow-y: auto;
   box-shadow: -6px 0 28px rgba(0,0,0,0.12);
@@ -837,7 +837,7 @@
 .amv-lightbox-overlay {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.88);
-  z-index: 99999;
+  z-index: var(--z-content);
   display: flex; align-items: center; justify-content: center;
   animation: amv-fade-in 0.16s ease;
   padding: 1rem; backdrop-filter: blur(5px);
@@ -946,7 +946,7 @@
 .amv-bounds-panel {
   position: fixed;
   bottom: 24px; right: 24px;
-  z-index: 3500;
+  z-index: var(--z-drawer);
   width: 360px;
   background: var(--card);
   border: 1.5px solid var(--border);
@@ -1006,7 +1006,7 @@
 
 .amv-dropdown {
   position: absolute; top: calc(100% + 8px); right: 0;
-  z-index: 2000;
+  z-index: var(--z-drawer);
   background: var(--card);
   border: 1.5px solid var(--border);
   border-radius: 14px; padding: 16px;
@@ -1051,7 +1051,7 @@
     border-radius: 20px 20px 0 0;
     transform: translateY(100%);
     box-shadow: 0 -8px 32px rgba(0,0,0,0.14);
-    z-index: 9500;
+    z-index: var(--z-drawer);
   }
   .amv-panel--open { transform: translateY(0); }
   .amv-panel-drag  { display: block; }
@@ -1099,7 +1099,7 @@
 .amv-dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: var(--z-content);
   background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;

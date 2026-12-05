@@ -43,33 +43,30 @@ from app.routers import comments, ws
 async def lifespan(app: FastAPI):
     logger.info("Starting %s [%s]", settings.PROJECT_NAME, settings.ENVIRONMENT)
 
-    if settings.AI_ENABLED:
-        # Load models BEFORE yield so the download finishes during
-        # container startup (which gets full CPU for free on Cloud Run),
-        # instead of as a background task that stalls once CPU throttles.
-        app.state.models_ready = False
-        app.state.models_error = None
-        try:
+    app.state.models_ready = False
+    app.state.models_error = None
+
+    async def preload():
+        def load():
             from app.services.ml_service import load_models
-            await asyncio.to_thread(load_models)
+            load_models()
+
+        try:
+            await asyncio.to_thread(load)
             app.state.models_ready = True
             logger.info("ML models loaded and ready.")
-        except FileNotFoundError as exc:
-            app.state.models_error = str(exc)
-            logger.critical("Model weights missing: %s — ML endpoints will fail.", exc)
         except Exception as exc:
             app.state.models_error = str(exc)
-            logger.error("Failed to load ML models: %s", exc)
-    else:
-        app.state.models_ready = False
-        app.state.models_error = None
-        logger.info("AI_ENABLED=False — skipping model preload.")
+            logger.exception("Failed to preload ML models")
 
+    preload_task = asyncio.create_task(preload()) if settings.AI_ENABLED else None
     asyncio.create_task(start_cleanup_loop())
     logger.info("Data-retention cleanup loop scheduled.")
 
     logger.info("Startup complete — server is accepting connections.")
     yield
+    if preload_task is not None:
+        preload_task.cancel()
     logger.info("Shutting down %s.", settings.PROJECT_NAME)
 
 

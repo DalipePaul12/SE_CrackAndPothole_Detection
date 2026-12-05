@@ -305,7 +305,7 @@ async def resend_email_otp(
 
     return {"message": "If that email exists, a new code has been sent."}
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=TokenResponse)
 async def refresh_token(
     request: Request,
     data: RefreshTokenRequest,
@@ -315,7 +315,7 @@ async def refresh_token(
     ip = _get_client_ip(request)
 
     try:
-        new_refresh_token, user = await auth_service.rotate_refresh_token(
+        new_refresh_token, user, session_timeout = await auth_service.rotate_session(
             db, data.refresh_token, ip_address=ip
         )
     except ValueError as e:
@@ -326,8 +326,6 @@ async def refresh_token(
             detail="Token reuse detected. Please log in again.",
         )
 
-    admin_cfg       = await _load_admin_settings(db)
-    session_timeout = (admin_cfg.session_timeout if admin_cfg else None)
     access_token = auth_service.create_access_token(
         user.public_id, user.role.value, expire_minutes=session_timeout
     )

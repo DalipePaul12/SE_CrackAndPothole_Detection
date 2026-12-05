@@ -223,7 +223,7 @@ class Report(Base):
     notifications = relationship(
         "Notification",
         back_populates="report",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
     duplicate_of = relationship(
@@ -246,14 +246,4 @@ from app.models.frame_detection import FrameDetection
 def track_report_resolution(session, _flush_context, _instances):
     for report in session.dirty:
         if isinstance(report, Report) and inspect(report).attrs.status.history.has_changes():
-            if report.status in (ReportStatus.IN_PROGRESS, ReportStatus.RESOLVED):
-                from app.models.notification import Notification
-                from app.models.repair_tracking import ReportFollow
-                from sqlalchemy import select
-                followers = session.scalars(select(ReportFollow.user_id).where(
-                    ReportFollow.report_id == report.id, ReportFollow.user_id != report.owner_id))
-                title = "Repair approved" if report.status == ReportStatus.RESOLVED else "Repairs underway"
-                for user_id in followers:
-                    session.add(Notification(user_id=user_id, report_id=report.id, title=title,
-                                             message=f"{title} for report #{report.id}."))
             report.resolved_at = datetime.now(timezone.utc) if report.status == ReportStatus.RESOLVED else None

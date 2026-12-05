@@ -1,10 +1,11 @@
+from app.services.notification_service import queue_report_event
 from datetime import date, datetime, timezone, timedelta
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import String, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -71,10 +72,12 @@ async def following(db: AsyncSession = Depends(get_db), user: User = Depends(get
 @router.get("/schedule")
 async def schedule(db: AsyncSession = Depends(get_db), _user: User = Depends(get_current_user)):
     today = datetime.now(timezone(timedelta(hours=8))).date()
-    return (await db.execute(select(Report.id, Report.barangay, Report.street_name, Project.scheduled_date)
+    status = func.lower(cast(Report.status, String))
+    rows = (await db.execute(select(Report.id, Report.barangay, Report.street_name, Project.scheduled_date)
                              .join(Project, Project.report_id == Report.id)
-                             .where(Project.scheduled_date >= today, Report.status.in_(ACTIVE_STATUSES))
+                             .where(Project.scheduled_date >= today, status.in_([active.value for active in ACTIVE_STATUSES]))
                              .order_by(Project.scheduled_date, Report.barangay, Report.street_name, Report.id))).mappings().all()
+    return [dict(row) for row in rows]
 
 
 @router.put("/{report_id}/schedule")
@@ -86,12 +89,11 @@ async def save_schedule(report_id: int, data: Schedule, tasks: BackgroundTasks, 
         raise HTTPException(409, "An active repair project is required.")
     if project.scheduled_date != data.scheduled_date:
         project.scheduled_date = data.scheduled_date
-        recipients = set(await db.scalars(select(ReportFollow.user_id).where(ReportFollow.report_id == report_id)))
-        recipients.add(report.owner_id)
         change = f"scheduled for {data.scheduled_date}" if data.scheduled_date else "removed from the schedule"
-        for recipient in recipients:
-            repair_service.add_notification(db, tasks, recipient, report_id, "Repair schedule changed",
-                                            f"Repair for report #{report_id} was {change}.", "info")
+        await queue_report_event(
+            db, tasks, report, project=project, title="Repair schedule changed",
+            message=f"Repair for report #{report_id} was {change}.",
+        )
     await db.commit()
     return data
 

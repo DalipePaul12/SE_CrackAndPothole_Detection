@@ -44,19 +44,16 @@ async def get_current_user(
     if not jti:
         raise _CREDENTIALS_EXCEPTION
 
-    revoked = await db.execute(
-        select(RevokedToken).where(RevokedToken.jti == jti)
-    )
-    if revoked.scalar_one_or_none():
-        raise _CREDENTIALS_EXCEPTION
-
     # sub = user.public_id (UUID string) set by auth_service.create_access_token
     public_id: str | None = payload.get("sub")
     if not public_id:
         raise _CREDENTIALS_EXCEPTION
 
     result = await db.execute(
-        select(User).where(User.public_id == public_id)
+        select(User).where(
+            User.public_id == public_id,
+            ~select(RevokedToken.id).where(RevokedToken.jti == jti).exists(),
+        )
     )
     user = result.scalar_one_or_none()
 

@@ -2,10 +2,11 @@
  * App.jsx  —  FIXED WITH SIDEBAR LAYOUTS
  */
 
-import { Routes, Route, Navigate, useLocation, useParams, Outlet } from "react-router-dom";
-import { useState } from "react";
+import { Routes, Route, Navigate, useLocation, useParams, useNavigate, Outlet } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
 import "./index.css";
 
+import { getDefaultRoute } from "./hooks/useAuth";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Navbar      from "./components/Navbar.jsx";
 import { NotificationProvider } from "./pages/Contexts/NotificationContext.jsx";
@@ -63,29 +64,43 @@ function ReportRedirect() {
 }
 // ─── Route guards ─────────────────────────────────────────────────────────────
 
+function LoginRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const { isLoading } = useAuthContext();
+  if (isLoading) return (
+    <div role="status" aria-label="Loading dashboard" style={{ display: "grid", gridTemplateColumns: "18% 1fr", minHeight: "100vh" }}>
+      <div style={{ background: "var(--surface, #192920)" }} />
+      <div style={{ borderTop: "4rem solid var(--surface, #192920)", marginLeft: 2 }} />
+    </div>
+  );
+  return <Navigate to={"/?redirect=" + encodeURIComponent(pathname + search + hash)} replace />;
+}
+
 function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuthContext();
-  return isAuthenticated ? children : <Navigate to="/" replace />;
+  const { isAuthenticated, user } = useAuthContext();
+  if (!isAuthenticated) return <LoginRedirect />;
+  const home = getDefaultRoute(user.role);
+  return home === "/dashboard" ? children : <Navigate to={home} replace />;
 }
 
 function AdminRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated) return <Navigate to="/" replace />;
-  if (user?.role !== "admin" && user?.role !== "superadmin") return <Navigate to="/dashboard" replace />;
+  if (!isAuthenticated) return <LoginRedirect />;
+  if (user?.role !== "admin" && user?.role !== "superadmin") return <Navigate to={getDefaultRoute(user.role)} replace />;
   return children;
 }
 
 function SuperAdminRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated)            return <Navigate to="/"           replace />;
+  if (!isAuthenticated)            return <LoginRedirect />;
   if (user?.role !== "superadmin") return <Navigate to="/adminpanel" replace />;
   return children;
 }
 
 function ContractorRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated)            return <Navigate to="/"          replace />;
-  if (user?.role !== "contractor") return <Navigate to="/dashboard" replace />;
+  if (!isAuthenticated)            return <LoginRedirect />;
+  if (user?.role !== "contractor") return <Navigate to={getDefaultRoute(user.role)} replace />;
   return children;
 }
 
@@ -128,6 +143,13 @@ function ContractorLayoutGuard() {
 
 function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const loginRedirect = location.pathname === "/" && new URLSearchParams(location.search).has("redirect");
+
+  function updateLogin(open) {
+    setShowLogin(open);
+    if (!open && loginRedirect) navigate("/", { replace: true });
+  }
 
   const hideNavbar =
     location.pathname.startsWith("/dashboard")      ||
@@ -140,9 +162,9 @@ function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
 
       {!hideNavbar && (
         <Navbar
-          showLogin={showLogin}
+          showLogin={showLogin || loginRedirect}
           showSignUp={showSignUp}
-          setShowLogin={setShowLogin}
+          setShowLogin={updateLogin}
           setShowSignUp={setShowSignUp}
         />
       )}
@@ -205,9 +227,16 @@ function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
   );
 }
 
+const SystemSample = import.meta.env.DEV ? lazy(() => import("./dev/SystemSample")) : null;
+
 function App() {
+  const location = useLocation();
   const [showLogin,  setShowLogin]  = useState(false);
   const [showSignUp, setShowSignUp] = useState(false);
+
+  if (import.meta.env.DEV && location.pathname === "/dev/design-system") {
+    return <Suspense fallback={<p role="status">Loading design system...</p>}><SystemSample /></Suspense>;
+  }
 
   return (
     <AppShell

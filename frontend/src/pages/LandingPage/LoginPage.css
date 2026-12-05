@@ -24,7 +24,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: var(--z-content);
   padding: clamp(0.75rem, 3vw, 2rem);
   animation: fadeIn 0.35s ease forwards;
 }

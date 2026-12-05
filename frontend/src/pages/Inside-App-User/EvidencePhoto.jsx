@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight, FaExpand, FaMinus, FaPlus, FaTimes } from "react-icons/fa";
 import SegmentationMask from "../../components/SegmentationMask";
-import { useNativeDialog } from "../../components/ReportDialog";
+import ReportDialog from "../../components/ReportDialog";
 import "./CreateReport.css";
 import "../../components/SegmentationMask.css";
 
@@ -86,10 +86,8 @@ export function EvidencePhotoPreview({ photo, onExpand, compact }) {
 }
 
 export function EvidencePhotoViewer({ photo, onClose, navigation }) {
-  const dialog = useRef(null);
   const [zoom, setZoom] = useState(1);
 
-  useNativeDialog(dialog);
 
   const step = (offset) => {
     setZoom(1);
@@ -97,8 +95,7 @@ export function EvidencePhotoViewer({ photo, onClose, navigation }) {
   };
 
   return (
-    <dialog ref={dialog} className="evidence-photo-viewer" aria-label={`Evidence photo: ${photo.file.name}`}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <ReportDialog className="evidence-photo-viewer" label={`Evidence photo: ${photo.file.name}`} onClose={onClose}>
       <div className="evidence-viewer-toolbar">
         {navigation && (
           <span className="evidence-viewer-counter" aria-live="polite">{navigation.index + 1} / {navigation.count}</span>
@@ -127,6 +124,6 @@ export function EvidencePhotoViewer({ photo, onClose, navigation }) {
           </button>
         )}
       </div>
-    </dialog>
+    </ReportDialog>
   );
 }

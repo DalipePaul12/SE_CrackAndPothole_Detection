@@ -11,14 +11,14 @@ from sqlalchemy.orm import selectinload, undefer
 
 from app.db.session import get_db
 from app.middleware.auth_middleware import get_current_user, require_admin
-from app.models.enums import NotificationType, ProjectStatus, PriorityLevel, ReportStatus, UserRole
+from app.models.enums import ProjectStatus, PriorityLevel, ReportStatus, UserRole
 from app.models.project import Project
 from app.models.project_update import ProjectUpdate as ProjectUpdateLog
 from app.models.repair_review import RepairReview, RepairReviewPhoto
 from app.models.report import Report
 from app.models.user import User
 from app.services import repair_service
-from app.services.notification_service import notify_background
+from app.services.notification_service import queue_report_event
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -175,10 +175,6 @@ async def decide_repair_review(
         review.status = repair_service.WITHDRAWN
         review.reason = reason
         audit_note = f"Withdrew repair proof attempt #{review.id} and reassigned the project. {reason}"
-        repair_service.add_notification(
-            db, background_tasks, replacement.id, report.id, "You have been assigned to a project",
-            f"Accept project #{project.id} to continue the repair.", NotificationType.info,
-        )
     elif data.decision == "approve":
         photos = await db.execute(
             select(RepairReviewPhoto.content, RepairReviewPhoto.content_type)
@@ -193,17 +189,10 @@ async def decide_repair_review(
         project.materials_used = review.materials
         project.actual_cost = review.actual_cost
         report.status = ReportStatus.RESOLVED
-        repair_service.add_notification(
-            db, background_tasks, report.owner_id, report.id, "Your report has been resolved",
-            f"The repair for report #{report.id} has been approved.", NotificationType.success,
-        )
         audit_note = "Approved contractor repair proof."
     else:
         review.status = repair_service.RETAKE_REQUESTED
         review.reason = reason
-        repair_service.add_notification(
-            db, background_tasks, project.contractor_id, report.id, "Repair photo retake requested", reason, NotificationType.warning,
-        )
         audit_note = f"Requested a repair proof retake. {reason}"
 
     review.reviewer_id = current_user.id
@@ -214,6 +203,13 @@ async def decide_repair_review(
                             **assignment_audit))
     result = {"id": review.id, "status": review.status}
     await repair_service.commit_with_proof(db, paths)
+    await queue_report_event(
+        db, background_tasks, report, project=project, event_key=f"repair-decision:{attempt_id}",
+        previous_contractor_id=assignment_audit.get("old_contractor_id"),
+        title={"approve": "Repair approved", "request_retake": "Repair proof retake requested",
+               "withdraw_and_reassign": "Contractor reassigned"}[data.decision],
+        message=f"Repair review for report #{report.id}: {review.status.replace('_', ' ')}.",
+    )
     return result
 
 
@@ -265,32 +261,10 @@ async def create_project(
     await db.commit()
     await db.refresh(new_project)
 
-    # Previously: creating a project (even with a contractor pre-assigned)
-    # sent zero notifications. A contractor could be assigned at creation
-    # time and never find out except by refreshing their dashboard.
-    if new_project.contractor_id:
-        contractor_email_result = await db.execute(
-            select(User.email).where(User.id == new_project.contractor_id)
-        )
-        background_tasks.add_task(
-            notify_background,
-            user_id=new_project.contractor_id,
-            title="New Project Assignment",
-            message=f"You have been assigned to project #{new_project.id} for report #{report.id}.",
-            type=NotificationType.info,
-            report_id=report.id,
-            email=contractor_email_result.scalar_one_or_none(),
-        )
-
-    if report.owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=report.owner_id,
-            title="Report Moved to a Project",
-            message=f"Your report #{report.id} now has an active repair project.",
-            type=NotificationType.info,
-            report_id=report.id,
-        )
+    await queue_report_event(
+        db, background_tasks, report, project=new_project, event_key=f"project-created:{new_project.id}",
+        title="Repair project created", message=f"Project #{new_project.id} was opened for report #{report.id}.",
+    )
 
     return await _get_project_or_404(db, new_project.id)
 
@@ -333,6 +307,7 @@ async def update_project_status(
     if data.status is not None and data.status != project.status:
         await repair_service.require_no_pending_review(db, project.id)
     old_status = project.status
+    old_progress = project.completion_percentage
     status_changed = data.status is not None and data.status != old_status
 
     if data.status is not None:
@@ -356,28 +331,14 @@ async def update_project_status(
 
     await db.commit()
 
-    # Previously: status/progress updates through this endpoint sent zero
-    # notifications — a contractor's own progress update, or an admin
-    # pushing a project forward, never told the report owner anything moved.
-    if status_changed:
-        if project.contractor_id and current_user.id != project.contractor_id:
-            background_tasks.add_task(
-                notify_background,
-                user_id=project.contractor_id,
-                title="Project Status Updated",
-                message=f"Project #{project.id} status changed to {project.status.value}.",
-                type=NotificationType.info,
-                report_id=project.report_id,
-            )
-        if report and report.owner_id:
-            background_tasks.add_task(
-                notify_background,
-                user_id=report.owner_id,
-                title="Report Status Updated",
-                message=f"Your report #{report.id} status is now {report.status.value}.",
-                type=NotificationType.info,
-                report_id=report.id,
-            )
+    if status_changed or project.completion_percentage != old_progress:
+        progress = project.completion_percentage
+        message = f"Project #{project.id} is {project.status.value.replace('_', ' ')}."
+        if progress is not None:
+            message += f" Progress: {progress:g}%."
+        await queue_report_event(
+            db, background_tasks, report, project=project, title="Repair project updated", message=message,
+        )
 
     return {"message": "Project updated", "status": project.status.value}
 
@@ -472,6 +433,7 @@ async def update_project(
         await repair_service.require_no_pending_review(db, project.id)
 
     old_status = project.status
+    old_progress = project.completion_percentage
     status_changed = data.status is not None and data.status != old_status
 
     if data.status is not None:
@@ -495,27 +457,14 @@ async def update_project(
 
     await db.commit()
 
-    # Same duplicate-endpoint issue as /status above — this PUT route does
-    # the same job under a slightly different path, so it needs the same fix.
-    if status_changed:
-        if project.contractor_id and current_user.id != project.contractor_id:
-            background_tasks.add_task(
-                notify_background,
-                user_id=project.contractor_id,
-                title="Project Status Updated",
-                message=f"Project #{project.id} status changed to {project.status.value}.",
-                type=NotificationType.info,
-                report_id=project.report_id,
-            )
-        if report and report.owner_id:
-            background_tasks.add_task(
-                notify_background,
-                user_id=report.owner_id,
-                title="Report Status Updated",
-                message=f"Your report #{report.id} status is now {report.status.value}.",
-                type=NotificationType.info,
-                report_id=report.id,
-            )
+    if status_changed or project.completion_percentage != old_progress:
+        progress = project.completion_percentage
+        message = f"Project #{project.id} is {project.status.value.replace('_', ' ')}."
+        if progress is not None:
+            message += f" Progress: {progress:g}%."
+        await queue_report_event(
+            db, background_tasks, report, project=project, title="Repair project updated", message=message,
+        )
 
     return await _get_project_or_404(db, project_id)
 
@@ -555,46 +504,11 @@ async def assign_contractor(
     db.add(log)
     await db.commit()
 
-    # Notify the new contractor
-    from app.services.notification_service import notify
-    await notify(
-        db,
-        user_id=contractor.id,
-        title="You have been assigned to a project",
-        message=f"You have been assigned to project #{project.id}.",
-        type=NotificationType.info,
-        report_id=project.report_id,
-        email=contractor.email,
-    )
-
-    # Previously: reassignment only ever told the new contractor. The old
-    # contractor found out they'd lost a project only by noticing it vanish
-    # from their dashboard, and the report owner never learned who was
-    # actually working on their report.
-    if old_contractor_id and old_contractor_id != data.contractor_id:
-        prev_email_result = await db.execute(
-            select(User.email).where(User.id == old_contractor_id)
-        )
-        background_tasks.add_task(
-            notify_background,
-            user_id=old_contractor_id,
-            title="Removed from Project",
-            message=f"You have been removed from project #{project.id}.",
-            type=NotificationType.warning,
-            report_id=project.report_id,
-            email=prev_email_result.scalar_one_or_none(),
-        )
-
-    report_result = await db.execute(select(Report).where(Report.id == project.report_id))
-    report = report_result.scalar_one_or_none()
-    if report and report.owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=report.owner_id,
-            title="Contractor Assigned",
-            message=f"{contractor.full_name or contractor.email} has been assigned to repair your report #{report.id}.",
-            type=NotificationType.info,
-            report_id=report.id,
+    if old_contractor_id != project.contractor_id:
+        await queue_report_event(
+            db, background_tasks, report, project=project, previous_contractor_id=old_contractor_id,
+            title="Contractor reassigned" if old_contractor_id else "Contractor assigned",
+            message=f"Project #{project.id} has a new contractor assignment.",
         )
 
     return await _get_project_or_404(db, project_id)
@@ -666,13 +580,19 @@ async def get_project_completion(
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_project(
     project_id: int,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     if current_user.role not in (UserRole.admin, UserRole.superadmin):
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    project, _ = await repair_service.lock_project(db, project_id)
+    project, report = await repair_service.lock_project(db, project_id)
     await repair_service.require_no_pending_review(db, project.id)
+    await queue_report_event(
+        db, background_tasks, report, project=project, project_removed=True,
+        event_key=f"project-deleted:{project_id}", title="Repair project removed",
+        message=f"Project #{project_id} was removed.",
+    )
     await db.delete(project)
     await db.commit()

@@ -12,7 +12,7 @@
   position: fixed;
   top: 16px;
   left: 16px;
-  z-index: 1100;
+  z-index: var(--z-sticky);
   width: 40px;
   height: 40px;
   border-radius: 10px;
@@ -43,7 +43,7 @@
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(2px);
-  z-index: 998;
+  z-index: var(--z-header);
   animation: fadeIn 0.3s ease;
 }
 
@@ -78,7 +78,7 @@ body.dark .mobile-menu-btn {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 10px;

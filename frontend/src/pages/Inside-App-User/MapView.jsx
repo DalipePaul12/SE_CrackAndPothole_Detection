@@ -1,3 +1,4 @@
+import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import ReportDirectionsLayer from "../../components/ReportDirectionsLayer";
@@ -394,13 +395,9 @@ function ClusterLayer({ reports, onMarkerClick, onLightbox }) {
 }
 
 function Lightbox({ src, isVideo, onClose, onNext, onPrev, hasNavigation, counter }) {
-  useEffect(() => {
-    const h = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
   return (
-    <div className="mv-lightbox" onClick={onClose} role="dialog" aria-modal="true">
+    <ReportDialog label="Report evidence" onClose={onClose}>
+    <div className="mv-lightbox" onClick={onClose}>
       <div className="mv-lightbox-inner" onClick={(e) => e.stopPropagation()}>
         <button className="mv-lightbox-close" onClick={onClose} aria-label="Close">
           <X size={18} strokeWidth={2.5} />
@@ -419,6 +416,7 @@ function Lightbox({ src, isVideo, onClose, onNext, onPrev, hasNavigation, counte
         {counter && <span className="mv-lightbox-counter">{counter}</span>}
       </div>
     </div>
+    </ReportDialog>
   );
 }
 
