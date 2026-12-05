@@ -6,6 +6,7 @@ import { Routes, Route, Navigate, useLocation, useParams, useNavigate, Outlet } 
 import { lazy, Suspense, useState } from "react";
 import "./index.css";
 
+import { getDefaultRoute } from "./hooks/useAuth";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Navbar      from "./components/Navbar.jsx";
 import { NotificationProvider } from "./pages/Contexts/NotificationContext.jsx";
@@ -66,19 +67,26 @@ function ReportRedirect() {
 function LoginRedirect() {
   const { pathname, search, hash } = useLocation();
   const { isLoading } = useAuthContext();
-  if (isLoading) return null;
+  if (isLoading) return (
+    <div role="status" aria-label="Loading dashboard" style={{ display: "grid", gridTemplateColumns: "18% 1fr", minHeight: "100vh" }}>
+      <div style={{ background: "var(--surface, #192920)" }} />
+      <div style={{ borderTop: "4rem solid var(--surface, #192920)", marginLeft: 2 }} />
+    </div>
+  );
   return <Navigate to={"/?redirect=" + encodeURIComponent(pathname + search + hash)} replace />;
 }
 
 function PrivateRoute({ children }) {
-  const { isAuthenticated } = useAuthContext();
-  return isAuthenticated ? children : <LoginRedirect />;
+  const { isAuthenticated, user } = useAuthContext();
+  if (!isAuthenticated) return <LoginRedirect />;
+  const home = getDefaultRoute(user.role);
+  return home === "/dashboard" ? children : <Navigate to={home} replace />;
 }
 
 function AdminRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
   if (!isAuthenticated) return <LoginRedirect />;
-  if (user?.role !== "admin" && user?.role !== "superadmin") return <Navigate to="/dashboard" replace />;
+  if (user?.role !== "admin" && user?.role !== "superadmin") return <Navigate to={getDefaultRoute(user.role)} replace />;
   return children;
 }
 
@@ -92,7 +100,7 @@ function SuperAdminRoute({ children }) {
 function ContractorRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
   if (!isAuthenticated)            return <LoginRedirect />;
-  if (user?.role !== "contractor") return <Navigate to="/dashboard" replace />;
+  if (user?.role !== "contractor") return <Navigate to={getDefaultRoute(user.role)} replace />;
   return children;
 }
 

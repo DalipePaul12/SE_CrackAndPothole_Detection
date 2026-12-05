@@ -6,7 +6,7 @@ import UserSidebar from "./UserSidebar";
 import BottomTabBar from "./BottomTabBar";
 import AppHeader from "./AppHeader";
 import ChatbotWidget from "./ChatbotWidget";
-import { useAuth } from "../hooks/useAuth";
+import { useAuthContext } from "../pages/Contexts/AuthContext";
 import { useNotifications } from "../pages/Contexts/NotificationContext";
 import { useOfflineQueue } from "../hooks/useOfflineQueue";
 import { invalidateReportsCache } from "../hooks/useReports";
@@ -21,7 +21,7 @@ function UserLayout() {
   const [queuedReviewOpen, setQueuedReviewOpen] = useState(false);
   const navigate = useNavigate();
 
-  const { user } = useAuth();
+  const { user } = useAuthContext();
   const { liveNotification, openNotification } = useNotifications();
   const { confirmationItems } = useOfflineQueue({
     userId: user?.public_id ?? user?.id,

@@ -11,6 +11,7 @@ import {
   getDamageTypeStats, getDashboardSummary, getHotspots, getMonthlyReports,
   getPriorityFlags, getRecentReports, getSeverityStats, getSLAStats,
 } from "../../api/analytics";
+import AdminCommandCenter from "./AdminCommandCenter";
 import "./AdminPanel.css";
 
 const reportPath = "/adminpanel/reports";
@@ -304,5 +305,5 @@ export function AdminDashboard({ superAdmin = false }) {
 
 export default function AdminPanel() {
   const { user } = useAuthContext();
-  return <AdminDashboard superAdmin={user?.role === "superadmin"} />;
+  return user?.role === "superadmin" ? <AdminDashboard superAdmin /> : <AdminCommandCenter />;
 }

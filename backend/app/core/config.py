@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     GEOAPIFY_ROUTING_KEY: str = ""
 
     DATABASE_URL: str = ""
+    SUPABASE_POOLER_URL: str = ""
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 5
     SUPABASE_DATABASE_URL: str = ""
 
     SUPABASE_URL: str = ""
@@ -26,7 +29,7 @@ class Settings(BaseSettings):
     
     @property
     def effective_database_url(self) -> str:
-        url = self.SUPABASE_DATABASE_URL.strip() if self.SUPABASE_DATABASE_URL.strip() else self.DATABASE_URL.strip()
+        url = self.SUPABASE_POOLER_URL.strip() or self.SUPABASE_DATABASE_URL.strip() or self.DATABASE_URL.strip()
         # Ensure asyncpg driver for async operations
         url = url.replace("postgresql+psycopg2://", "postgresql+asyncpg://")
         url = url.replace("postgres://", "postgresql+asyncpg://")

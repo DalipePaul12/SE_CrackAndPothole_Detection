@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password as _passlib_verify
+from app.models.admin_settings import AdminSettings
 from app.models.otp import OTP
 from app.models.refresh_token import RefreshToken
 from app.models.revoked_token import RevokedToken
@@ -128,15 +129,22 @@ async def rotate_refresh_token(
     raw_token: str,
     ip_address: Optional[str] = None,
 ) -> tuple[str, User]:
-    token_hash = _hash_token(raw_token)
+    token, user, _ = await rotate_session(db, raw_token, ip_address)
+    return token, user
 
+
+async def rotate_session(db: AsyncSession, raw_token: str, ip_address: Optional[str] = None):
+    timeout = select(AdminSettings.session_timeout).where(AdminSettings.id == 1).scalar_subquery()
     result = await db.execute(
-        select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        select(RefreshToken, User, timeout)
+        .join(User, User.id == RefreshToken.user_id)
+        .where(RefreshToken.token_hash == _hash_token(raw_token))
+        .with_for_update(of=RefreshToken)
     )
-    db_token = result.scalar_one_or_none()
-
-    if not db_token:
+    row = result.one_or_none()
+    if row is None:
         raise ValueError("Invalid refresh token")
+    db_token, user, session_timeout = row
 
     if db_token.is_revoked:
         raise TokenReuseError("Token reuse detected")
@@ -146,8 +154,6 @@ async def rotate_refresh_token(
 
     db_token.is_revoked = True
     db_token.revoked_at = datetime.now(timezone.utc)
-
-    user = await db.get(User, db_token.user_id)
 
     if not user or not user.is_active:
         raise ValueError("User invalid or inactive")
@@ -159,7 +165,7 @@ async def rotate_refresh_token(
         ip_address,
     )
 
-    return new_raw, user
+    return new_raw, user, session_timeout
 
 
 async def revoke_all_refresh_tokens(db: AsyncSession, raw_token: str) -> None:

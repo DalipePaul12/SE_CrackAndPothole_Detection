@@ -10,6 +10,7 @@ import random
 import time
 from collections import defaultdict
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import cv2
@@ -69,7 +70,15 @@ BLUR_PENALTY_THRESHOLD = 100.0
 
 # ── Model loading ────────────────────────────────────────────────────────────
 
+_model_load_lock = Lock()
+
+
 def load_models() -> None:
+    with _model_load_lock:
+        _load_models()
+
+
+def _load_models() -> None:
     """Load both YOLO models into module-level globals. Idempotent.
     Downloads weight files from *_MODEL_URL if not already on disk."""
     global _pothole_model, _crack_model

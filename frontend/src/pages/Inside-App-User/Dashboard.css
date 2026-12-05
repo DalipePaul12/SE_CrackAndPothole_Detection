@@ -774,3 +774,46 @@ body.dark .summary-card--clickable:focus-visible {
 .panel-view-all-btn:hover { color: #155318; text-decoration: underline; }
 body.dark .panel-view-all-btn { color: #5cd65c; }
 body.dark .panel-view-all-btn:hover { color: #86efac; }
+.citizen-dashboard :is(.dashboard-grid, .dashboard-summary) > * {
+  min-width: 0;
+}
+
+.citizen-dashboard .repair-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 0;
+}
+
+.citizen-dashboard .repair-columns > section {
+  align-content: start;
+}
+
+.citizen-dashboard .repair-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.citizen-dashboard .repair-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 1024px) {
+  .citizen-dashboard .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .citizen-dashboard .repair-columns {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .citizen-dashboard .repair-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,200 +1,345 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, RefreshCw } from "lucide-react";
-import SeverityBadge from "../../components/SeverityBadge";
-import { SkeletonTableRow } from "../../components/SkeletonRow";
-import { useContractorProjects } from "../../hooks/useContractorProjects";
+import { ClipboardList, Wrench, CheckCircle2, RefreshCw, AlertCircle, ArrowRight, TrendingUp, PieChart, Timer } from "lucide-react";
+import SeverityBadge from "../../components/SeverityBadge.jsx";
+import { useContractorProjects } from "../../hooks/useContractorProjects.js";
 import "./ContractorDashboard.css";
 
-const projectPath = "/contractorpanel/projects";
-const dayMs = 24 * 60 * 60 * 1000;
-const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
-const dateLabel = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" });
-const monthLabel = new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", month: "short", year: "numeric" });
-const statuses = {
-  scheduled: "Pending acceptance",
-  in_progress: "In progress",
-  on_hold: "On hold",
-  completed: "Completed",
-  cancelled: "Cancelled",
+const DAMAGE_COLORS = ["#8b5cf6", "#f59e0b", "#0ea5e9", "#ec4899", "#14b8a6", "#f43f5e"];
+
+const fmtDate = (iso) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—";
+
+const toClass = (str = "") => str.toLowerCase().replaceAll("_", "-");
+
+const STATUS_LABEL = {
+  SCHEDULED:   "Pending Acceptance",
+  IN_PROGRESS: "In Progress",
+  COMPLETED:   "Completed",
 };
 
-function dateValue(value) {
-  const time = value ? Date.parse(value) : NaN;
-  return Number.isFinite(time) ? time : null;
-}
-
-function projectRow(project, today) {
-  const status = project.status?.toLowerCase();
-  const deadline = dateValue(project.estimated_completion_date);
-  const dueDay = deadline == null ? null : calendar.format(deadline);
-  const actionable = status === "scheduled" || status === "in_progress";
-
-  return {
-    project, status, deadline, dueDay, actionable,
-    overdue: actionable && dueDay != null && dueDay < today,
-    dueToday: actionable && dueDay === today,
-  };
-}
-
-function completionSummary(projects, today) {
-  const [year, month] = today.split("-").map(Number);
-  const months = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(Date.UTC(year, month - 6 + index, 1));
-    return { key: date.toISOString().slice(0, 7), label: monthLabel.format(date), count: 0 };
-  });
-  const byMonth = new Map(months.map(item => [item.key, item]));
-  let hasCompletionDates = false;
-  let totalDays = 0;
-  let datedTurnarounds = 0;
-
-  for (const { project, status } of projects) {
-    if (status !== "completed") continue;
-    const completed = dateValue(project.actual_completion_date);
-    if (completed == null) continue;
-    hasCompletionDates = true;
-    const bucket = byMonth.get(calendar.format(completed).slice(0, 7));
-    if (bucket) bucket.count++;
-    const assigned = dateValue(project.created_at);
-    if (assigned != null && assigned <= completed) {
-      totalDays += (completed - assigned) / dayMs;
-      datedTurnarounds++;
-    }
-  }
-
-  return {
-    months, hasCompletionDates,
-    average: datedTurnarounds ? Math.round(totalDays / datedTurnarounds) : null,
-    maxMonth: Math.max(...months.map(item => item.count)),
-  };
-}
-
-function ProjectList({ rows, assigned = false }) {
-  return (
-    <ul className="c-dashboard-list">
-      {rows.map(({ project, status, deadline, overdue, dueToday, actionable }) => {
-        const report = project.report ?? project;
-        const title = report.street_name || report.barangay || report.exact_address || "Location unavailable";
-        const created = dateValue(project.created_at);
-        const severity = report.ai_severity?.toLowerCase();
-        return (
-          <li key={project.id}>
-            <Link className="c-dashboard-project" to={projectPath + "/" + project.id} state={{ project }}>
-              <div className="c-dashboard-identity">
-                <strong>{title}</strong>
-                <span className="c-dashboard-muted">
-                  {"Project #" + project.id}
-                  {report.barangay && report.barangay !== title && " \u00b7 " + report.barangay}
-                </span>
-              </div>
-              <div className="c-dashboard-context">
-                {report.ai_severity && (
-                  <SeverityBadge severity={severity === "medium" ? "moderate" : severity} showDamage={false} inline />
-                )}
-                <span data-status={status}>{statuses[status] ?? "Status unavailable"}</span>
-                {assigned ? (
-                  <span className={overdue ? "c-dashboard-overdue" : "c-dashboard-muted"}>
-                    {deadline == null ? "No deadline set" : (overdue ? "Overdue \u00b7 " : dueToday ? "Due today \u00b7 " : "Due ") + dateLabel.format(deadline)}
-                  </span>
-                ) : (
-                  <span className="c-dashboard-muted">{created == null ? "Assignment date unavailable" : "Assigned " + dateLabel.format(created)}</span>
-                )}
-              </div>
-              <span className="c-dashboard-open">
-                {assigned && actionable ? status === "scheduled" ? "Review assignment" : "Open repair & proof" : "View project"}
-                <ArrowRight size={17} aria-hidden="true" />
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function SectionState({ loading, error, empty, children }) {
-  if (loading) return <div role="status" className="c-dashboard-muted">Loading projects<SkeletonTableRow cols={[2, 1]} /></div>;
-  if (error) return <p className="c-dashboard-muted">Project data unavailable.</p>;
-  return children || <p className="c-dashboard-muted">{empty}</p>;
+/* project.report may be a nested object or fields may be at the project root */
+function getReport(project) {
+  return project.report ?? project;
 }
 
 export default function ContractorDashboard() {
   const { projects, loading, error, refetch } = useContractorProjects();
-  const [today, setToday] = useState(() => calendar.format(Date.now()));
-  useEffect(() => {
-    const timer = setInterval(() => setToday(calendar.format(Date.now())), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  const rows = projects.map(project => projectRow(project, today));
-  const active = rows.filter(row => row.actionable);
-  const assigned = rows.filter(row => row.actionable || row.status === "on_hold").sort((a, b) =>
-    Number(b.actionable) - Number(a.actionable) || (a.deadline ?? Infinity) - (b.deadline ?? Infinity)
-      || (dateValue(b.project.created_at) ?? 0) - (dateValue(a.project.created_at) ?? 0)
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    const thisMonth = now.getMonth();
+    const thisYear  = now.getFullYear();
+
+    let pending = 0, active = 0, completedThisMonth = 0;
+    let turnaroundSum = 0, turnaroundCount = 0;
+    for (const p of projects) {
+      const s = p.status?.toUpperCase();
+      if (s === "SCHEDULED")   pending++;
+      if (s === "IN_PROGRESS") active++;
+      if (s === "COMPLETED") {
+        const d = p.actual_completion_date ? new Date(p.actual_completion_date) : null;
+        if (d && d.getMonth() === thisMonth && d.getFullYear() === thisYear)
+          completedThisMonth++;
+
+        const created = p.created_at ? new Date(p.created_at) : null;
+        if (d && created) {
+          const days = (d - created) / (1000 * 60 * 60 * 24);
+          if (days >= 0) {
+            turnaroundSum += days;
+            turnaroundCount++;
+          }
+        }
+      }
+    }
+    const avgTurnaroundDays = turnaroundCount > 0 ? Math.round(turnaroundSum / turnaroundCount) : null;
+    return { pending, active, completedThisMonth, avgTurnaroundDays };
+  }, [projects]);
+  const chartData = useMemo(() => {
+    let critical = 0, nonCritical = 0;
+    const monthCounts = new Map();
+    const damageCounts = new Map();
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthCounts.set(d.getFullYear() * 12 + d.getMonth(), { label: d.toLocaleDateString(undefined, { month: "short" }), count: 0 });
+    }
+
+    for (const p of projects) {
+      const report = getReport(p);
+      const sev = (report.ai_severity ?? "").toLowerCase();
+      if (sev === "critical") critical++;
+      else if (sev) nonCritical++;
+
+      const dmgType = report.ai_damage_type;
+      if (dmgType) {
+        damageCounts.set(dmgType, (damageCounts.get(dmgType) ?? 0) + 1);
+      }
+
+      if (p.status?.toUpperCase() === "COMPLETED") {
+        const d = p.actual_completion_date ? new Date(p.actual_completion_date) : null;
+        if (d) {
+          const month = monthCounts.get(d.getFullYear() * 12 + d.getMonth());
+          if (month) month.count++;
+        }
+      }
+    }
+
+    const months = [...monthCounts.values()];
+    const maxMonthly = Math.max(1, ...months.map((m) => m.count));
+    const sevTotal = Math.max(1, critical + nonCritical);
+
+    const damageTypes = [...damageCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count], i) => ({
+        label,
+        count,
+        color: DAMAGE_COLORS[i % DAMAGE_COLORS.length],
+      }));
+    const damageTotal = Math.max(1, damageTypes.reduce((sum, d) => sum + d.count, 0));
+
+    return { critical, nonCritical, sevTotal, months, maxMonthly, damageTypes, damageTotal };
+  }, [projects]);
+  /* Most recent 5 projects for the preview list */
+  const recent = useMemo(
+    () =>
+      [...projects]
+        .sort((a, b) => new Date(b.created_at ?? 0) - new Date(a.created_at ?? 0))
+        .slice(0, 5),
+    [projects]
   );
-  const recent = [...rows].sort((a, b) => (dateValue(b.project.created_at) ?? 0) - (dateValue(a.project.created_at) ?? 0)).slice(0, 5);
-  const performance = completionSummary(rows, today);
 
   return (
     <div className="c-dashboard">
-      <header className="c-dashboard-heading">
-        <h1>Contractor dashboard</h1>
-        <button className="c-dashboard-control" type="button" onClick={refetch} disabled={loading}>
-          <RefreshCw size={17} aria-hidden="true" /> {error ? "Retry" : "Refresh projects"}
-        </button>
-      </header>
-      {error && <p className="c-dashboard-error" role="alert">{error}</p>}
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="c-dashboard-hero">
+        <h1 className="c-dashboard-title">Contractor Dashboard</h1>
+        <p className="c-dashboard-sub">
+          Overview of your assigned projects and completion status.
+        </p>
+      </div>
 
-      <section className="c-dashboard-section">
-        <h2>Assigned work</h2>
-        <SectionState loading={loading} error={error} empty="No open assignments. New work will appear here.">
-          {assigned.length > 0 && <>
-            <dl className="c-dashboard-queue">
-              <div><dt>Overdue</dt><dd className={active.some(row => row.overdue) ? "c-dashboard-overdue" : undefined}>{active.filter(row => row.overdue).length}</dd></div>
-              <div><dt>Due today</dt><dd>{active.filter(row => row.dueToday).length}</dd></div>
-              <div><dt>To accept</dt><dd>{active.filter(row => row.status === "scheduled").length}</dd></div>
-              <div><dt>In progress</dt><dd>{active.filter(row => row.status === "in_progress").length}</dd></div>
-            </dl>
-            <ProjectList rows={assigned.slice(0, 6)} assigned />
-          </>}
-        </SectionState>
-        <Link className="c-dashboard-control c-dashboard-primary" to={projectPath}>View all assigned projects</Link>
-      </section>
+      {/* ── Error ──────────────────────────────────────────────────────────── */}
+      {error && (
+        <div className="c-dash-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          {error}
+          <button className="c-dash-retry" onClick={refetch}>Retry</button>
+        </div>
+      )}
 
-      <section className="c-dashboard-section">
-        <h2>Recent projects</h2>
-        <SectionState loading={loading} error={error} empty="No project history yet.">
-          {recent.length > 0 && <ProjectList rows={recent} />}
-        </SectionState>
-      </section>
+      {/* ── Stat cards ─────────────────────────────────────────────────────── */}
+      <div className="c-dashboard-cards">
+        <div className="c-stat-card c-stat-card--pending">
+          <div className="c-stat-icon-wrap">
+            <ClipboardList size={22} aria-hidden="true" />
+          </div>
+          <div>
+            <span className="c-stat-label">Pending Acceptance</span>
+            <span className="c-stat-value">
+              {loading ? <span className="c-stat-skeleton" /> : stats.pending}
+            </span>
+          </div>
+        </div>
 
-      <section className="c-dashboard-section">
-        <h2>Performance</h2>
-        <SectionState loading={loading} error={error} empty="Performance will appear when completed projects are available.">
-          {rows.some(row => row.status === "completed") && <>
-            <dl className="c-dashboard-queue">
-              <div><dt>Completed this month</dt><dd>{performance.hasCompletionDates ? performance.months.at(-1).count : "Unavailable"}</dd></div>
-              <div><dt>Average assignment to completion</dt><dd>{performance.average == null ? "Unavailable" : performance.average + " days"}</dd></div>
-            </dl>
-            <h3>Completions in the last six months</h3>
-            {performance.maxMonth > 0 ? (
-              <dl className="c-dashboard-trend">
-                {performance.months.map(month => (
-                  <div key={month.key}>
-                    <dt>{month.label}</dt>
-                    <dd>
-                      <span className="c-dashboard-track" aria-hidden="true">
-                        <span style={{ width: (month.count / performance.maxMonth) * 100 + "%" }} />
-                      </span>
-                      <strong>{month.count}</strong>
-                    </dd>
+        <div className="c-stat-card c-stat-card--active">
+          <div className="c-stat-icon-wrap">
+            <Wrench size={22} aria-hidden="true" />
+          </div>
+          <div>
+            <span className="c-stat-label">In Progress</span>
+            <span className="c-stat-value">
+              {loading ? <span className="c-stat-skeleton" /> : stats.active}
+            </span>
+          </div>
+        </div>
+
+        <div className="c-stat-card c-stat-card--done">
+          <div className="c-stat-icon-wrap">
+            <CheckCircle2 size={22} aria-hidden="true" />
+          </div>
+          <div>
+            <span className="c-stat-label">Completed This Month</span>
+            <span className="c-stat-value">
+              {loading ? <span className="c-stat-skeleton" /> : stats.completedThisMonth}
+            </span>
+          </div>
+        </div>
+
+        <div className="c-stat-card c-stat-card--turnaround">
+          <div className="c-stat-icon-wrap">
+            <Timer size={22} aria-hidden="true" />
+          </div>
+          <div>
+            <span className="c-stat-label">Avg Turnaround</span>
+            <span className="c-stat-value">
+              {loading ? (
+                <span className="c-stat-skeleton" />
+              ) : stats.avgTurnaroundDays !== null ? (
+                `${stats.avgTurnaroundDays}d`
+              ) : (
+                "—"
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
+      {/* ── Performance overview ──────────────────────────────────────────── */}
+      {!loading && projects.length > 0 && (
+        <div className="c-perf-grid">
+          <div className="c-dash-section c-perf-card">
+            <div className="c-dash-section-header">
+              <h2 className="c-dash-section-title">
+                <PieChart size={16} aria-hidden="true" /> Severity Mix
+              </h2>
+            </div>
+            <div
+              className="c-sev-bar-track"
+              role="img"
+              aria-label={`${chartData.critical} critical, ${chartData.nonCritical} non-critical`}
+            >
+              <div className="c-sev-bar-fill c-sev-bar-fill--critical"
+                style={{ width: `${(chartData.critical / chartData.sevTotal) * 100}%` }} />
+              <div className="c-sev-bar-fill c-sev-bar-fill--non-critical"
+                style={{ width: `${(chartData.nonCritical / chartData.sevTotal) * 100}%` }} />
+            </div>
+            <div className="c-sev-legend">
+              <span><i className="c-legend-dot c-legend-dot--critical" />Critical ({chartData.critical})</span>
+              <span><i className="c-legend-dot c-legend-dot--non-critical" />Non-critical ({chartData.nonCritical})</span>
+            </div>
+          </div>
+
+          <div className="c-dash-section c-perf-card">
+            <div className="c-dash-section-header">
+              <h2 className="c-dash-section-title">
+                <TrendingUp size={16} aria-hidden="true" /> Completions — Last 6 Months
+              </h2>
+            </div>
+            <div className="c-month-chart">
+              {chartData.months.map((m) => (
+                <div className="c-month-col" key={m.label}>
+                  <div className="c-month-bar-track">
+                    <div className="c-month-bar-fill"
+                      style={{ height: `${(m.count / chartData.maxMonthly) * 100}%` }}
+                      title={`${m.count} completed`} />
+                  </div>
+                  <span className="c-month-label">{m.label}</span>
+                  <span className="c-month-count">{m.count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="c-dash-section c-perf-card">
+            <div className="c-dash-section-header">
+              <h2 className="c-dash-section-title">
+                <Wrench size={16} aria-hidden="true" /> Damage Types
+              </h2>
+            </div>
+            {chartData.damageTypes.length === 0 ? (
+              <p className="c-dash-empty-inline">No damage data yet.</p>
+            ) : (
+              <div className="c-dmg-list">
+                {chartData.damageTypes.map((d) => (
+                  <div className="c-dmg-row" key={d.label}>
+                    <span className="c-dmg-label">{d.label}</span>
+                    <div className="c-dmg-bar-track">
+                      <div
+                        className="c-dmg-bar-fill"
+                        style={{
+                          width: `${(d.count / chartData.damageTotal) * 100}%`,
+                          background: d.color,
+                        }}
+                      />
+                    </div>
+                    <span className="c-dmg-count">{d.count}</span>
                   </div>
                 ))}
-              </dl>
-            ) : <p className="c-dashboard-muted">No dated completions in this period.</p>}
-          </>}
-        </SectionState>
-        <Link className="c-dashboard-control" to="/contractorpanel/completed">View completed projects</Link>
-      </section>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {/* ── Recent projects preview ─────────────────────────────────────────── */}
+      <div className="c-dash-section">
+        <div className="c-dash-section-header">
+          <h2 className="c-dash-section-title">Recent Projects</h2>
+          <div className="c-dash-section-actions">
+            <button
+              className="c-dash-refresh"
+              onClick={refetch}
+              disabled={loading}
+              aria-label="Refresh"
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+            </button>
+            <Link to="/contractorpanel/projects" className="c-dash-see-all">
+              See all <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {loading && (
+          <div className="c-dash-skeleton-list">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="c-dash-skeleton-row" />
+            ))}
+          </div>
+        )}
+
+        {!loading && !error && recent.length === 0 && (
+          <div className="c-dash-empty">
+            <ClipboardList size={36} aria-hidden="true" />
+            <p>No projects assigned yet.</p>
+          </div>
+        )}
+
+        {!loading && recent.length > 0 && (
+          <ul className="c-dash-project-list">
+            {recent.map((project) => {
+              const report = getReport(project);
+              const status = project.status?.toUpperCase();
+              const sevClass = toClass(report.ai_severity ?? "");
+              return (
+                <li key={project.id} className={`c-dash-project-row c-sev-${sevClass}`}>
+                  <Link
+                    to={`/contractorpanel/projects/${project.id}`}
+                    state={{ project }}
+                    className="c-dash-row-link"
+                  >
+                    <span className="c-dash-sev-bar" aria-hidden="true" />
+                    <div className="c-dash-row-main">
+                      <span className="c-dash-project-avatar">#{project.id}</span>
+                      <div className="c-dash-row-info">
+                        <span className="c-dash-location">
+                          {report.barangay ?? report.street_name ?? "Unknown location"}
+                        </span>
+                        <SeverityBadge
+                          severity={report.ai_severity}
+                          damageType={report.ai_damage_type}
+                          size="sm"
+                          showIcon={false}
+                          inline
+                        />
+                      </div>
+                    </div>
+                    <div className="c-dash-row-end">
+                      <div className="c-dash-row-right">
+                        <span className={`c-status-badge c-status--${toClass(status)}`}>
+                          <span className="c-status-dot" aria-hidden="true" />
+                          {STATUS_LABEL[status] ?? status ?? "—"}
+                        </span>
+                        <span className="c-dash-date">{fmtDate(project.created_at)}</span>
+                      </div>
+                      <ArrowRight size={15} className="c-dash-row-arrow" aria-hidden="true" />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
