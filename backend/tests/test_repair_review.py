@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from io import BytesIO
 from threading import Barrier
 from unittest import TestCase, skipUnless
@@ -63,6 +64,11 @@ class RepairWorkflowTest(TestCase):
         async def test_db():
             with Session(engine, expire_on_commit=False) as db:
                 class DB:
+                    @asynccontextmanager
+                    async def begin_nested(self):
+                        with db.begin_nested():
+                            yield
+
                     def __getattr__(self, name):
                         member = getattr(db, name)
                         if name in {"execute", "get", "scalar", "scalars", "commit", "flush", "refresh", "delete"}:
@@ -104,8 +110,8 @@ class RepairWorkflowTest(TestCase):
         self.upload = self.enterContext(patch("app.services.repair_service.upload_report_file",
                                               side_effect=lambda data, path, mime: f"https://proof.test/{path}"))
         self.enterContext(patch("app.services.repair_service.discard_proof"))
-        self.delivered = self.enterContext(patch("app.services.repair_service.deliver_saved_notification"))
-        self.enterContext(patch("app.api.v1.contractor._notify_admin"))
+        self.enterContext(patch("app.services.notification_service.AsyncSessionLocal", asynccontextmanager(test_db)))
+        self.delivered = self.enterContext(patch("app.services.notification_service.deliver_saved_notification"))
         image = BytesIO()
         Image.new("RGB", (32, 32)).save(image, "PNG")
         self.photo = ("photo.png", image.getvalue(), "image/png")
@@ -165,7 +171,7 @@ class RepairWorkflowTest(TestCase):
             self.assertEqual(db.get(Report, 2).status, ReportStatus.RESOLVED)
             self.assertEqual(db.get(Report, followup).status, ReportStatus.VERIFIED)
             titles = list(db.scalars(select(Notification.title).where(Notification.user_id == 5)))
-            self.assertCountEqual(titles, ["Repairs underway", "Repair approved", "Repair schedule changed"])
+            self.assertCountEqual(titles, ["Repair proof submitted", "Repair approved", "Repair schedule changed"])
         self.assertEqual(self.client.delete(base + "/follow").status_code, 200)
         self.assertEqual(self.client.get("/repair-tracking/following").json(), [])
         self.role, self.user_id = UserRole.admin, 1
@@ -174,8 +180,7 @@ class RepairWorkflowTest(TestCase):
         decision_url = f"/repair-tracking/{followup}/prior/2"
         self.assertEqual(self.client.put(decision_url, json={"decision": "returned"}).status_code, 200)
         self.assertEqual(self.client.get(prior_url).json()[0]["decision"], "returned")
-        with patch("app.api.v1.projects.notify_background"):
-            project = self.client.post("/projects/", json={"report_id": followup, "contractor_id": 3})
+        project = self.client.post("/projects/", json={"report_id": followup, "contractor_id": 3})
         self.assertEqual(project.status_code, 201, project.text)
         project_id = project.json()["id"]
         self.role, self.user_id = UserRole.contractor, 3
@@ -262,8 +267,11 @@ class RepairWorkflowTest(TestCase):
             self.assertEqual(db.get(RepairReview, first_id).status, "retake_requested")
             self.assertEqual(len(list(db.scalars(select(MediaAttachment)))), 2)
             resident_notifications = list(db.scalars(select(Notification).where(Notification.user_id == 2)))
-            self.assertEqual([notice.title for notice in resident_notifications], ["Your report has been resolved"])
-            self.assertEqual(sum(call.args[0].user_id == 2 for call in self.delivered.await_args_list), 1)
+            self.assertCountEqual([notice.title for notice in resident_notifications], [
+                "Repair proof submitted", "Repair proof retake requested", "Repair proof submitted", "Repair approved",
+            ])
+            approved_notice = next(notice for notice in resident_notifications if notice.title == "Repair approved")
+            self.assertEqual(sum(call.args == (approved_notice.id,) for call in self.delivered.await_args_list), 1)
 
     def test_withdraw_after_deleting_contractor(self):
         first = self.submit()
@@ -335,7 +343,9 @@ class RepairWorkflowTest(TestCase):
             self.assertIn(details["reason"], audit.note)
             self.assertEqual(db.get(RepairReview, attempt_id).reason, details["reason"])
             self.assertIsNone(db.scalar(select(MediaAttachment)))
-            self.assertEqual(sum(call.args[0].user_id == 4 for call in self.delivered.await_args_list), 1)
+            assignment = db.scalar(select(Notification).where(Notification.user_id == 4))
+            self.assertEqual(assignment.title, "Contractor reassigned")
+            self.assertEqual(sum(call.args == (assignment.id,) for call in self.delivered.await_args_list), 1)
 
         self.role, self.user_id = UserRole.contractor, 4
         accepted = self.client.post("/contractor/projects/1/accept")

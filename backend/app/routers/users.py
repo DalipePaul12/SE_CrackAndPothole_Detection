@@ -13,11 +13,12 @@ DELETE /users/{public_id}         — superadmin: hard-delete a user
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.services.notification_service import notify_background
 from app.middleware.auth_middleware import (
     get_current_user,
     require_admin,
@@ -147,6 +148,7 @@ async def get_user_public_profile(
 async def change_user_role(
     public_id: UUID,
     role: UserRole,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
@@ -187,9 +189,15 @@ async def change_user_role(
                 detail="Cannot demote the last superadmin.",
             )
 
+    changed = user.role != role
     user.role = role
     await db.commit()
     await db.refresh(user)
+    if changed:
+        background_tasks.add_task(
+            notify_background, user_id=user.id, recipient_role=role, title="Account role changed",
+            message=f"Your Snap2Fix role is now {role.value}.",
+        )
     return user
 
 

@@ -2,14 +2,14 @@ import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import "./MySubmissions.css";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useReports } from "../../hooks/useReports";
 import { useReportSummary } from "../../hooks/useReportSummary";
 import { useReportStats } from "../../hooks/useReportStats";
-import { updateReport } from "../../api/reports";
+import { getReport, updateReport } from "../../api/reports";
 import { normalizeStatus } from "../../utils/normalizeStatus";
 import {
   FileText, LayoutList, Map, Search, X, SlidersHorizontal,
@@ -1199,6 +1199,10 @@ function FilterDrawer({ typeFilter, setTypeFilter, sevFilter, setSevFilter, stat
 }
 
 function MySubmissions() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedReportId = searchParams.get("report_id");
+  const linkedTab = searchParams.get("tab") ?? "details";
+  const linkedNotificationId = searchParams.get("notification_id");
   const [typeFilter, setTypeFilter]     = useState("All");
   const [sevFilter, setSevFilter]       = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -1214,36 +1218,16 @@ function MySubmissions() {
   });
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const reportId = params.get("report_id");
-    const tab      = params.get("tab") ?? "details";
-
-    if (!reportId) return;
-
-    window.history.replaceState({}, "", window.location.pathname);
-
-    const open = async () => {
-      const found = reports.find((r) => String(r.id) === String(reportId));
-      if (found) {
-        setInitialTab(tab);
-        setSelectedReport(found);
-        return;
+    if (!/^[1-9][0-9]*$/.test(linkedReportId ?? "")) return;
+    let relevant = true;
+    getReport(linkedReportId).then((result) => {
+      if (relevant && result.success) {
+        setInitialTab(linkedTab);
+        setSelectedReport(result.data);
       }
-      try {
-        const token = localStorage.getItem("access_token");
-        const res = await fetch(`${BASE_URL}/api/v1/reports/${reportId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setInitialTab(tab);
-          setSelectedReport(data);
-        }
-      } catch {}
-    };
-
-    open();
-  }, []);
+    });
+    return () => { relevant = false; };
+  }, [linkedReportId, linkedTab, linkedNotificationId]);
 
   const processed = useMemo(() => {
     let arr = [...reports];
@@ -1539,8 +1523,19 @@ function MySubmissions() {
 
       {selectedReport && (
         <ReportModal
+          key={selectedReport.id + ":" + initialTab}
           report={selectedReport}
-          onClose={() => { setSelectedReport(null); setInitialTab("details"); }}
+          onClose={() => {
+            setSelectedReport(null);
+            setInitialTab("details");
+            if (linkedReportId) {
+              const params = new URLSearchParams(searchParams);
+              params.delete("report_id");
+              params.delete("tab");
+              params.delete("notification_id");
+              setSearchParams(params, { replace: true });
+            }
+          }}
           onDelete={() => refetch()}
           onUpdated={() => refetch()}
           onSummaryGenerated={handleSummaryGenerated}

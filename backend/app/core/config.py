@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = str(BASE_DIR / "uploads")
 
     BACKEND_CORS_ORIGINS: str = ""
+    FRONTEND_URL: str = ""
     FRONTEND_URLS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     RATE_LIMIT_PER_MINUTE: int = 60

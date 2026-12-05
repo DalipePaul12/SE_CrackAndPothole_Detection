@@ -22,7 +22,7 @@ function UserLayout() {
   const navigate = useNavigate();
 
   const { user } = useAuth();
-  const { liveNotification } = useNotifications();
+  const { liveNotification, openNotification } = useNotifications();
   const { confirmationItems } = useOfflineQueue({
     userId: user?.public_id ?? user?.id,
     onResult: ({ success }) => { if (success) invalidateReportsCache(); },
@@ -100,9 +100,9 @@ return (
         <div className="notif-toast-stack">
           {toasts.map(t => (
             <Toast key={t.toastKey} id={t.toastKey} type={t.type} onDismiss={dismissToast}
-              action={{ label: "View notifications", onClick: () => {
+              action={{ label: "View update", onClick: () => {
                 dismissToast(t.toastKey);
-                navigate("/dashboard/notifications");
+                if (!openNotification(t)) navigate("/dashboard/notifications");
               } }}>
               <strong>{t.title}</strong><br />{t.message}
             </Toast>

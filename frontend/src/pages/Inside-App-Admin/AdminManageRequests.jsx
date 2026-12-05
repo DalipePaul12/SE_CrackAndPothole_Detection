@@ -117,13 +117,14 @@ export default function AdminManageRequests() {
 
   const handleSendMessage = async (report, subject, body) => {
     try {
-      await sendNotification({
+      const result = await sendNotification({
         user_id:   report.owner?.id,
         report_id: report.id,
         title:     subject,
         message:   body,
         type:      "info",
       });
+      if (!result.success) throw new Error(result.error);
       showToast(`Message sent to ${report.owner?.full_name ?? "reporter"}`);
     } catch {
       showToast("Failed to send message.", "error");

@@ -89,3 +89,18 @@
   .app-header-right { gap: 15px; }
   .user-name { display: none; }
 }
+.app-header-alerts {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-header-alerts span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}

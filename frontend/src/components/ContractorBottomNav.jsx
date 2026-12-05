@@ -5,7 +5,7 @@ import "./ContractorBottomNav.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
-import { useNotifications } from "../hooks/useNotifications";
+import { useNotifications } from "../pages/Contexts/NotificationContext";
 import { tokenStorage } from "../api/client";
 
 import {
@@ -17,7 +17,7 @@ const navItems = [
   { to: "/contractorpanel/dashboard",     icon: LayoutDashboard, label: "Dashboard"     },
   { to: "/contractorpanel/projects",      icon: ClipboardList,   label: "Projects"      },
   { to: "/contractorpanel/map",           icon: Map,             label: "Map"           },
-  { to: "/contractorpanel/notifications", icon: Bell,            label: "Notifications" },
+  { to: "/contractorpanel/notifications", icon: Bell,            label: "Alerts" },
 ];
 
 function ContractorBottomNav() {

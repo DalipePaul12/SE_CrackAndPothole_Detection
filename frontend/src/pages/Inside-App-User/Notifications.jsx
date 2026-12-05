@@ -296,6 +296,7 @@ export default function Notifications() {
     loading,
     error,
     markAsRead,
+    openNotification,
     markAllAsRead,
     remove,
     refetch,
@@ -325,6 +326,7 @@ export default function Notifications() {
   }, [notifications, unreadCount]);
 
   const handleView = useCallback(async (notif) => {
+    if (notif.target_path && openNotification(notif)) return;
     markAsRead(notif.id);
 
     if (!notif.report_id) return;
@@ -351,7 +353,7 @@ export default function Notifications() {
     } else {
       navigate(`/dashboard/submissions?report_id=${notif.report_id}&tab=messages`);
     }
-  }, [markAsRead, addToast, navigate]);
+  }, [markAsRead, openNotification, addToast, navigate]);
 
   const renderContent = () => {
     if (loading) {

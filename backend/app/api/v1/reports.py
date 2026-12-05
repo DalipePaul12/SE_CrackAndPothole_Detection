@@ -83,7 +83,7 @@ from app.schemas.report import (
     ReportUpdate,
 )
 from app.services import duplicate_detection, prior_repairs, repair_service, report_service, report_sla, summary_service
-from app.services.notification_service import notify_background
+from app.services.notification_service import queue_comment_event, queue_report_event
 from app.services.location_service import is_inside_malabon
 from app.utils.geo import calculate_distance
 
@@ -664,8 +664,7 @@ async def update_report(
     4. Defensive error handling with detailed logging
     5. Proper notification mapping for all status values including ASSIGNED
     """
-    report = await _fetch_report_or_404(db, report_id)
-    owner_id = report.owner_id
+    report = await repair_service.lock_report(db, report_id)
 
     is_privileged = current_user.role in _STAFF_ROLES
 
@@ -802,28 +801,12 @@ async def update_report(
         )
 
     # ── Send notification to report owner ──────────────────────────────────
-    if owner_id and status_changed:
-        status_val = normalized_status.value.upper()
-        notif_map = {
-            "VERIFIED":    (NotificationType.success, "Report Verified",     f"Your report #{report_id} has been verified by an administrator."),
-            "IN_PROGRESS": (NotificationType.info,    "Report In Progress",  f"Your report #{report_id} is now being worked on."),
-            "RESOLVED":    (NotificationType.success, "Report Resolved",     f"Your report #{report_id} has been resolved. Thank you!"),
-            "DECLINED":    (NotificationType.warning, "Report Declined",     f"Your report #{report_id} was declined."),
-            "ASSIGNED":    (NotificationType.info,    "Report Assigned",     f"Your report #{report_id} has been assigned to {report.assigned_to or 'a repair team'}."),
-            "PENDING":     (NotificationType.info,    "Report Updated",      f"Your report #{report_id} has been updated."),
-        }
-        notif_type, title, message = notif_map.get(
-            status_val,
-            (NotificationType.info, "Report Status Updated", f"Your report #{report_id} status is now {status_val}."),
+    if status_changed:
+        await queue_report_event(
+            db, background_tasks, report, title="Report status updated",
+            message=f"Report #{report_id} is now {normalized_status.value.replace('_', ' ')}.",
         )
-        background_tasks.add_task(
-            notify_background,
-            user_id=owner_id, title=title, message=message,
-            type=notif_type, report_id=report_id,
-        )
-        logger.info("Queued notification for report %d owner %d: %s", report_id, owner_id, status_val)
 
-    # ── Return updated report ─────────────────────────────────────────────
     updated = await _fetch_report_or_404(db, report_id)
     response = ReportResponse.model_validate(updated)
     response.upvote_count = await report_service.get_upvote_count(db, report_id)
@@ -859,11 +842,11 @@ async def resolve_report(
         project.status = ProjectStatus.COMPLETED
         project.completion_percentage = 100
         project.actual_completion_date = datetime.now(timezone.utc)
-    repair_service.add_notification(
-        db, background_tasks, report.owner_id, report_id, "Report Resolved",
-        f"Your report #{report_id} has been resolved.", NotificationType.success,
-    )
     await repair_service.commit_with_proof(db, paths)
+    await queue_report_event(
+        db, background_tasks, report, project=project, title="Report resolved",
+        message=f"Report #{report_id} has been resolved.", type=NotificationType.success,
+    )
     return {"status": ReportStatus.RESOLVED}
 
 
@@ -898,26 +881,7 @@ async def delete_report(
                 ),
             )
 
-    # ── Fetch admin IDs + emails before the row is deleted ───────────────────
-    # Only relevant for citizen withdrawals; admin deletes don't notify peers.
-    # Emails are fetched here in a single batched query so that each
-    # notify_background() call below can skip its own per-call SELECT (N+1
-    # avoided by passing email= to the background task).
-    admin_ids: list[int] = []
-    admin_email_map: dict[int, str] = {}
     if not is_privileged:
-        admin_result = await db.execute(
-            select(User.id, User.email).where(
-                User.role.in_([UserRole.admin, UserRole.superadmin]),
-                User.is_active.is_(True),
-            )
-        )
-        for row in admin_result.all():
-            admin_ids.append(row[0])
-            if row[1]:
-                admin_email_map[row[0]] = row[1]
-
-        # ── Audit log: citizen self-withdraw ──────────────────────────────────
         db.add(AuditLog(
             user_id=current_user.id,
             performed_by_role=current_user.role.value,
@@ -931,35 +895,13 @@ async def delete_report(
             },
         ))
 
+    await queue_report_event(
+        db, background_tasks, report, deleted=True, event_key=f"report-deleted:{report_id}",
+        title="Report removed", message=f"Report #{report_id} was removed.",
+        type=NotificationType.warning,
+    )
     await db.delete(report)
     await db.commit()
-
-    # ── Notify all admins of the citizen withdrawal ───────────────────────────
-    # Done after commit so the notification never blocks or rolls back the delete.
-    if admin_ids:
-        # Emails were batch-loaded above (select User.id, User.email) so each
-        # background task receives the address directly and skips its own
-        # per-call SELECT — avoids an N+1 across all notified admins.
-        for admin_id in admin_ids:
-            background_tasks.add_task(
-                notify_background,
-                user_id=admin_id,
-                title="Report Withdrawn by Citizen",
-                message=(
-                    f"Report #{report_id} has been withdrawn by its owner "
-                    f"(user #{current_user.id})."
-                ),
-                type=NotificationType.warning,
-                report_id=None,   # row is gone; don't link a dead FK
-                email=admin_email_map.get(admin_id),  # pre-fetched; no extra SELECT
-            )
-        logger.info(
-            "Citizen withdrawal: report=%d user=%d notified %d admin(s)",
-            report_id, current_user.id, len(admin_ids),
-        )
-
-
-# ── UPLOAD MEDIA ──────────────────────────────────────────────────────────────
 
 # ── UPLOAD MEDIA ──────────────────────────────────────────────────────────────
 
@@ -1245,17 +1187,14 @@ async def validate_report(
 ):
     report = await repair_service.lock_report(db, report_id)
     await repair_service.require_no_pending_report_review(db, report_id)
+    changed = report.status != ReportStatus.VERIFIED
     report.status = ReportStatus.VERIFIED
     report.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    if report.owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=report.owner_id,
-            title="Report Verified",
-            message=f"Your report #{report_id} has been verified by an administrator.",
-            type=NotificationType.success,
-            report_id=report_id,
+    if changed:
+        await queue_report_event(
+            db, background_tasks, report, title="Report verified",
+            message=f"Report #{report_id} was verified.", type=NotificationType.success,
         )
     logger.info("Report %d verified by user %d", report_id, current_user.id)
     return {"message": "Report verified successfully."}
@@ -1271,35 +1210,32 @@ async def decline_report(
 ):
     report = await repair_service.lock_report(db, report_id)
     await repair_service.require_no_pending_report_review(db, report_id)
+    changed = report.status != ReportStatus.DECLINED
     report.status = ReportStatus.DECLINED
     report.decline_reason = data.reason
     report.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    if report.owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=report.owner_id,
-            title="Report Declined",
-            message=f"Your report #{report_id} was declined. Reason: {data.reason}",
-            type=NotificationType.warning,
-            report_id=report_id,
+    if changed:
+        await queue_report_event(
+            db, background_tasks, report, title="Report declined",
+            message=f"Report #{report_id} was declined.", type=NotificationType.warning,
         )
     logger.info("Report %d declined by user %d | reason=%s", report_id, current_user.id, data.reason)
     return {"message": "Report declined."}
 
 
-def _assert_can_access_report_comments(report: "Report", current_user: User) -> None:
-    """Only the report owner or admin/contractor/superadmin staff may read or
-    post comments on a report — prevents any authenticated citizen from
-    reading/posting on someone else's report by guessing its id (IDOR)."""
-    is_privileged = current_user.role in (
-        UserRole.admin, UserRole.superadmin, UserRole.contractor,
-    )
-    if not is_privileged and report.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to view or comment on this report.",
-        )
+async def _assert_can_access_report_comments(db: AsyncSession, report: Report, current_user: User) -> None:
+    if current_user.role in _STAFF_ROLES or report.owner_id == current_user.id:
+        return
+    if current_user.role == UserRole.contractor:
+        from app.models.project import Project
+
+        assigned = await db.scalar(select(Project.id).where(
+            Project.report_id == report.id, Project.contractor_id == current_user.id,
+        ))
+        if assigned:
+            return
+    raise HTTPException(status_code=403, detail="You do not have permission to view or comment on this report.")
 
 
 @router.get("/{report_id}/comments")
@@ -1309,7 +1245,7 @@ async def get_comments(
     current_user: User = Depends(get_current_user),
 ):
     report = await _fetch_report_or_404(db, report_id)
-    _assert_can_access_report_comments(report, current_user)
+    await _assert_can_access_report_comments(db, report, current_user)
     result = await db.execute(
         select(Comment)
         .options(selectinload(Comment.user))
@@ -1328,7 +1264,7 @@ async def add_comment(
     current_user: User = Depends(get_current_user),
 ):
     report = await _fetch_report_or_404(db, report_id)
-    _assert_can_access_report_comments(report, current_user)
+    await _assert_can_access_report_comments(db, report, current_user)
 
     content = data.content.strip()
     if not content:
@@ -1346,52 +1282,7 @@ async def add_comment(
     await db.commit()
     await db.refresh(comment)
 
-    # ── Notify relevant parties ────────────────────────────────────────
-    # This endpoint previously saved the comment and nothing else — no
-    # one was ever told a comment was posted. Routing rules:
-    #   citizen (owner) comments  -> notify all active admins/superadmins
-    #   contractor comments       -> notify owner AND admins
-    #   admin/superadmin comments -> notify owner only
-    preview = content[:80] + ("..." if len(content) > 80 else "")
-    commenter_label = current_user.full_name or current_user.email
-
-    async def _notify_admins() -> None:
-        admin_result = await db.execute(
-            select(User.id, User.email).where(
-                User.role.in_([UserRole.admin, UserRole.superadmin]),
-                User.is_active.is_(True),
-            )
-        )
-        for admin_id, admin_email in admin_result.all():
-            background_tasks.add_task(
-                notify_background,
-                user_id=admin_id,
-                title="New Comment on a Report",
-                message=f'{commenter_label} commented on report #{report_id}: "{preview}"',
-                type=NotificationType.info,
-                report_id=report_id,
-                email=admin_email,
-            )
-
-    def _notify_owner() -> None:
-        if report.owner_id and report.owner_id != current_user.id:
-            background_tasks.add_task(
-                notify_background,
-                user_id=report.owner_id,
-                title="New Comment on Your Report",
-                message=f'{commenter_label} commented on report #{report_id}: "{preview}"',
-                type=NotificationType.info,
-                report_id=report_id,
-            )
-
-    if current_user.role == UserRole.contractor:
-        _notify_owner()
-        await _notify_admins()
-    elif current_user.role in (UserRole.admin, UserRole.superadmin):
-        _notify_owner()
-    else:
-        await _notify_admins()
-
+    await queue_comment_event(db, background_tasks, report, comment, current_user)
     return comment
 
 

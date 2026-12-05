@@ -2,7 +2,7 @@
  * App.jsx  —  FIXED WITH SIDEBAR LAYOUTS
  */
 
-import { Routes, Route, Navigate, useLocation, useParams, Outlet } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams, useNavigate, Outlet } from "react-router-dom";
 import { lazy, Suspense, useState } from "react";
 import "./index.css";
 
@@ -63,28 +63,35 @@ function ReportRedirect() {
 }
 // ─── Route guards ─────────────────────────────────────────────────────────────
 
+function LoginRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const { isLoading } = useAuthContext();
+  if (isLoading) return null;
+  return <Navigate to={"/?redirect=" + encodeURIComponent(pathname + search + hash)} replace />;
+}
+
 function PrivateRoute({ children }) {
   const { isAuthenticated } = useAuthContext();
-  return isAuthenticated ? children : <Navigate to="/" replace />;
+  return isAuthenticated ? children : <LoginRedirect />;
 }
 
 function AdminRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated) return <Navigate to="/" replace />;
+  if (!isAuthenticated) return <LoginRedirect />;
   if (user?.role !== "admin" && user?.role !== "superadmin") return <Navigate to="/dashboard" replace />;
   return children;
 }
 
 function SuperAdminRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated)            return <Navigate to="/"           replace />;
+  if (!isAuthenticated)            return <LoginRedirect />;
   if (user?.role !== "superadmin") return <Navigate to="/adminpanel" replace />;
   return children;
 }
 
 function ContractorRoute({ children }) {
   const { isAuthenticated, user } = useAuthContext();
-  if (!isAuthenticated)            return <Navigate to="/"          replace />;
+  if (!isAuthenticated)            return <LoginRedirect />;
   if (user?.role !== "contractor") return <Navigate to="/dashboard" replace />;
   return children;
 }
@@ -128,6 +135,13 @@ function ContractorLayoutGuard() {
 
 function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const loginRedirect = location.pathname === "/" && new URLSearchParams(location.search).has("redirect");
+
+  function updateLogin(open) {
+    setShowLogin(open);
+    if (!open && loginRedirect) navigate("/", { replace: true });
+  }
 
   const hideNavbar =
     location.pathname.startsWith("/dashboard")      ||
@@ -140,9 +154,9 @@ function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
 
       {!hideNavbar && (
         <Navbar
-          showLogin={showLogin}
+          showLogin={showLogin || loginRedirect}
           showSignUp={showSignUp}
-          setShowLogin={setShowLogin}
+          setShowLogin={updateLogin}
           setShowSignUp={setShowSignUp}
         />
       )}

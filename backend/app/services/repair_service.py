@@ -11,11 +11,9 @@ from app.core.config import settings
 from app.core.supabase_storage import get_supabase_client, upload_report_file
 from app.models.enums import MediaType, ReportStatus
 from app.models.media_attachment import MediaAttachment
-from app.models.notification import Notification
 from app.models.project import Project
 from app.models.repair_review import RepairReview
 from app.models.report import Report
-from app.services.notification_service import deliver_saved_notification
 from app.utils.image_validator import validate_image_bytes
 
 logger = logging.getLogger(__name__)
@@ -123,11 +121,3 @@ async def commit_with_proof(db, paths):
         await discard_proof(paths)
         raise
     await db.commit()
-
-
-def add_notification(db, background_tasks, user_id, report_id, title, message, notification_type):
-    if user_id is not None:
-        notification = Notification(user_id=user_id, report_id=report_id, title=title,
-                                    message=message, type=notification_type)
-        db.add(notification)
-        background_tasks.add_task(deliver_saved_notification, notification)

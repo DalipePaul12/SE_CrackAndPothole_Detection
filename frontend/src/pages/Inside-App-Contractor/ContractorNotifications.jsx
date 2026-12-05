@@ -292,6 +292,7 @@ export default function ContractorNotifications() {
     loading,
     error,
     markAsRead,
+    openNotification,
     markAllAsRead,
     remove,
     refetch,
@@ -323,6 +324,7 @@ export default function ContractorNotifications() {
   // Contractor-specific view handler: navigate to the projects list for
   // actionable notifications; show a modal for removed-report notifications.
   const handleView = useCallback(async (notif) => {
+    if (notif.target_path && openNotification(notif)) return;
     markAsRead(notif.id);
 
     if (!notif.report_id) return;
@@ -343,7 +345,7 @@ export default function ContractorNotifications() {
     // For all other types, navigate to the contractor projects list.
     // The list already shows the relevant project state.
     navigate("/contractorpanel/projects");
-  }, [markAsRead, addToast, navigate]);
+  }, [markAsRead, openNotification, addToast, navigate]);
 
   const renderContent = () => {
     if (loading) {

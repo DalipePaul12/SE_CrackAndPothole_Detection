@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Boolean, Column, DateTime, Enum as SQLEnum,
-    ForeignKey, Integer, String,
+    ForeignKey, Index, Integer, String, UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -11,6 +11,10 @@ from app.models.enums import NotificationType
 
 class Notification(Base):
     __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_notification_recipient_event"),
+        Index("ix_notifications_recipient_role", "user_id", "recipient_role"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(
@@ -25,6 +29,13 @@ class Notification(Base):
         nullable=True,
         index=True,
     )
+
+    recipient_role = Column(String(16), nullable=False)
+    event_key = Column(String(100), nullable=True)
+    project_id = Column(Integer, nullable=True)
+    subject_report_id = Column(Integer, nullable=True)
+    target_path = Column(String, nullable=True)
+    email_status = Column(String(16), nullable=False, default="skipped", server_default="skipped")
 
     title = Column(String, nullable=False)
     message = Column(String, nullable=False)

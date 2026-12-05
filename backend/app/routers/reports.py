@@ -27,7 +27,7 @@ from app.models.report import Report
 from app.models.user import User
 from app.schemas.report import ReportCreate, ReportListResponse, ReportResponse, ReportUpdate
 from app.services import report_service
-from app.services.notification_service import notify_background
+from app.services.notification_service import queue_comment_event, queue_report_event
 from app.utils.geo import calculate_distance
 
 logger = logging.getLogger(__name__)
@@ -175,23 +175,14 @@ async def update_report(
     current_user: User = Depends(require_admin_or_contractor),
 ):
     report = await _fetch_report_or_404(db, report_id)
-    owner_id = report.owner_id
+    previous_status = report.status
     await report_service.update_report_status(db, report, data, current_user)
 
-    # ── Direct notify — bypass background task entirely ──
-    if owner_id and data.status:
-        from app.services.notification_service import notify
-        try:
-            await notify(
-                db,
-                user_id=owner_id,
-                title="Report Status Updated",
-                message=f"Your report #{report_id} is now {data.status.value}.",
-                type=NotificationType.info,
-                report_id=report_id,
-            )
-        except Exception as e:
-            logger.error(f"Notify failed: {e}")
+    if report.status != previous_status:
+        await queue_report_event(
+            db, background_tasks, report, title="Report status updated",
+            message=f"Report #{report_id} is now {report.status.value.replace('_', ' ')}.",
+        )
 
     updated = await _fetch_report_or_404(db, report_id)
     response = ReportResponse.model_validate(updated)
@@ -202,10 +193,15 @@ async def update_report(
 @router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_report(
     report_id: int,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
     report = await _fetch_report_or_404(db, report_id)
+    await queue_report_event(
+        db, background_tasks, report, deleted=True, event_key=f"report-deleted:{report_id}",
+        title="Report removed", message=f"Report #{report_id} was removed.",
+    )
     await db.delete(report)
     await db.commit()
 
@@ -323,18 +319,13 @@ async def validate_report(
     current_user: User = Depends(require_admin),
 ):
     report = await _fetch_report_or_404(db, report_id)
-    owner_id = report.owner_id
+    changed = report.status != ReportStatus.VERIFIED
     report.status = ReportStatus.VERIFIED
     await db.commit()
-
-    if owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=owner_id,
-            title="Report Verified",
-            message=f"Your report #{report_id} has been verified by an administrator.",
-            type=NotificationType.success,
-            report_id=report_id,
+    if changed:
+        await queue_report_event(
+            db, background_tasks, report, title="Report verified",
+            message=f"Report #{report_id} was verified.", type=NotificationType.success,
         )
     return {"message": "Report verified successfully."}
 
@@ -348,19 +339,14 @@ async def decline_report(
     current_user: User = Depends(require_admin),
 ):
     report = await _fetch_report_or_404(db, report_id)
-    owner_id = report.owner_id
+    changed = report.status != ReportStatus.DECLINED
     report.status = ReportStatus.DECLINED
     report.decline_reason = reason
     await db.commit()
-
-    if owner_id:
-        background_tasks.add_task(
-            notify_background,
-            user_id=owner_id,
-            title="Report Declined",
-            message=f"Your report #{report_id} was declined. Reason: {reason}",
-            type=NotificationType.warning,
-            report_id=report_id,
+    if changed:
+        await queue_report_event(
+            db, background_tasks, report, title="Report declined",
+            message=f"Report #{report_id} was declined.", type=NotificationType.warning,
         )
     return {"message": "Report declined."}
 
@@ -401,10 +387,14 @@ async def get_comments(
 async def add_comment(
     report_id: int,
     data: CommentCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await _fetch_report_or_404(db, report_id)
+    from app.api.v1.reports import _assert_can_access_report_comments
+
+    report = await _fetch_report_or_404(db, report_id)
+    await _assert_can_access_report_comments(db, report, current_user)
     comment = Comment(
         report_id=report_id,
         user_id=current_user.id,
@@ -413,6 +403,7 @@ async def add_comment(
     db.add(comment)
     await db.commit()
     await db.refresh(comment)
+    await queue_comment_event(db, background_tasks, report, comment, current_user)
     return comment
 
 
