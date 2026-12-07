@@ -1035,9 +1035,7 @@
 .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background: transparent !important; }
 .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background: transparent !important; }
 
-@media (max-width: 1200px) {
-  .amv-tile-group { display: none; }
-}
+
 
 @media (max-width: 1024px) {
   .amv-map-wrap--panel {
@@ -1059,14 +1057,8 @@
 
 @media (max-width: 768px) {
   .amv-topbar { padding: 0 1rem; }
-  .amv-stat-pills { display: none; }
-  .amv-controls-row { padding: 0.5rem 1rem; flex-wrap: wrap; }
-  .amv-search-wrap { width: 100%; }
+  .amv-controls-row { padding: 0.5rem 1rem; }
   .amv-search, .amv-search:focus { width: 100% !important; }
-  .amv-seg-group { flex: 1; }
-  .amv-seg-btn   { flex: 1; justify-content: center; }
-  .amv-result-count { display: none; }
-  .amv-panel   { height: 70vh; max-height: 70vh; }
   .amv-strip   { height: 82px; min-height: 82px; }
   .amv-strip-thumb { width: 36px; height: 46px; }
   .amv-legend  { bottom: 0.7rem; left: 0.7rem; padding: 0.5rem 0.72rem; }
@@ -1077,9 +1069,6 @@
 @media (max-width: 480px) {
   .amv-page-title { font-size: 0.82rem; }
   .amv-stat-pills { display: flex; }
-  .amv-pill--blue, .amv-pill--green { display: none; }
-  .amv-tile-group { display: none; }
-  .amv-panel { height: 75vh; max-height: 75vh; }
   .amv-panel-photo img { height: 138px; }
   .amv-strip-label { display: none; }
   .amv-strip-loc { max-width: 72px; }
@@ -1192,10 +1181,14 @@
 @media (max-width: 768px) {
   .amv-topbar { height: auto; min-height: 46px; gap: 6px; flex-wrap: wrap; }
   .amv-topbar-left { flex-shrink: 1; }
-  .amv-stat-pills { min-width: 0; flex-wrap: wrap; }
-  .amv-controls-row { gap: 6px; overflow: visible; }
-  .amv-controls-right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-  .amv-search-wrap, .amv-search { width: 100%; min-width: 0; max-width: 100%; }
+  .amv-stat-pills { width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .amv-stat-pills > * { flex: none; }
+  .amv-controls-row { gap: 6px; overscroll-behavior-x: contain; }
+  .amv-controls-row > * { flex: none; }
+  .amv-search-wrap { width: min(13rem, 60vw); }
+  .amv-root:has(.amv-panel--open) > :is(.amv-topbar, .amv-controls, .amv-strip) { display: none; }
+  .amv-map-wrap--panel { visibility: hidden; isolation: isolate; }
+  .amv-panel { position: absolute; inset: 0; height: 100%; max-height: none; border-radius: 0; }
   .amv-strip { height: 90px; min-height: 90px; }
 }
 

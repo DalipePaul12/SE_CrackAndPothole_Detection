@@ -2960,3 +2960,28 @@ body.report-modal-open iframe[title*="chat" i] {
   .sub-report-overlay .sub-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .sub-report-overlay .sub-modal-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.submissions-page .submissions-header-card { padding: 12px; margin-bottom: 12px; }
+.submissions-header-card .sub-header-top {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.submissions-header-card .sub-mini-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sub-mini-stats .sub-mini-stat { padding: 6px 2px; }
+.sub-mini-stats .sub-mini-stat-count { font-size: 1.1rem; margin-bottom: 2px; }
+.sub-mini-stats .sub-mini-stat-label { letter-spacing: normal; }
+@media (max-width: 768px) {
+  .submissions-header-card .sub-search-sort-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .sub-search-sort-row .sub-search-wrapper { grid-column: 1 / -1; }
+  .sub-search-sort-row .sub-sort-wrapper { min-width: 0; }
+}

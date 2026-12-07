@@ -2232,3 +2232,8 @@
   .report-detail-overlay .vmr-tabs { flex-wrap: wrap; overflow: visible; }
   .report-detail-overlay .vmr-tab { padding: 10px 8px; }
 }
+
+.aar-stats-row { gap: 6px; padding: 6px 0; }
+.aar-stats-row .aar-stat { padding: 8px; }
+.aar-stat .aar-stat-value { font-size: 1.15rem; }
+.aar-stat .aar-stat-label { margin-top: 3px; }

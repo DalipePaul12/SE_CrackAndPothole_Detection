@@ -1,3 +1,4 @@
+import PullToRefreshMain from "./PullToRefreshMain";
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback } from "react";
 import { Outlet } from "react-router-dom";
@@ -48,9 +49,9 @@ function AdminLayout() {
         isCollapsed={isCollapsed}
       />
 
-      <main className={`admin-main-content ${isCollapsed ? "collapsed" : ""}`}>
+      <PullToRefreshMain className={`admin-main-content ${isCollapsed ? "collapsed" : ""}`}>
         <Outlet />
-      </main>
+      </PullToRefreshMain>
 
       {isSidebarOpen && (
         <div className="sidebar-backdrop" onClick={closeSidebar} aria-hidden="true" />

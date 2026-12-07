@@ -16,6 +16,8 @@ function buildQS(params = {}) {
   return qs ? `?${qs}` : "";
 }
 
+export const usersUrl = params => `/users${buildQS(params)}`;
+
 function unwrap(res) {
   return {
     success: res?.success ?? false,
@@ -32,6 +34,8 @@ export const updateMyProfile = async (payload) => {
   return unwrap(await api.patch("/users/me", payload));
 };
 
+export const changeMyEmail = payload => api.post("/users/me/email", payload);
+
 export const changePassword = async (current_password, new_password) => {
   return unwrap(await api.post("/users/me/password", { current_password, new_password }));
 };
@@ -47,7 +51,7 @@ export const deleteMyAccount = async (current_password) => {
  * @param {{ page?, page_size?, role?, is_active?, search? }} params
  */
 export const listAllUsers = async (params = {}) => {
-  return unwrap(await api.get(`/users${buildQS(params)}`));
+  return unwrap(await api.get(usersUrl(params)));
 };
 
 /**

@@ -1,3 +1,8 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { getReportsUrl } from "../../api/reports";
 import { AdminRepairTracking } from "../../components/RepairTracking";
 import { api as trackingApi } from "../../api/client";
 import ReportDialog from "../../components/ReportDialog";
@@ -234,19 +239,9 @@ function unreadNotesCount(r, seenMap) {
   return Math.max(0, total - seen);
 }
 
-const GEO_CACHE_KEY = "amr_geo_cache";
-
-function loadGeoCache() {
-  try { return JSON.parse(sessionStorage.getItem(GEO_CACHE_KEY) || "{}"); }
-  catch { return {}; }
-}
-function saveGeoCache(cache) {
-  try { sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache)); }
-  catch { }
-}
+const cache = {};
 
 async function reverseGeocodeAll(reports) {
-  const cache    = loadGeoCache();
   const CONCURRENCY = 5;
 
   const needsGeo = reports
@@ -291,7 +286,6 @@ async function reverseGeocodeAll(reports) {
     }));
   }
 
-  saveGeoCache(cache);
   return updated;
 }
 
@@ -563,11 +557,9 @@ function dateRange(filterDate, now) {
 }
 
 function AdminManageReports() {
-  const [reports,    setReports]    = useState([]);
-  const [loading,    setLoading]    = useState(true);
+  const version = useCacheRevision("reports");
   const [error,      setError]      = useState(null);
   const [actionError, setActionError] = useState(null);
-  const [totalCount, setTotalCount] = useState(0);
   const [summary, setSummary] = useState(null);
   const [summaryError, setSummaryError] = useState("");
   const [summaryVersion, setSummaryVersion] = useState(0);
@@ -598,7 +590,7 @@ function AdminManageReports() {
       setSummaryError(result.success ? "" : (result.error || "Could not load citywide report totals."));
     });
     return () => { active = false; };
-  }, [summaryVersion]);
+  }, [summaryVersion, version]);
   useEffect(() => {
     if (term === search.trim()) return;
     const timer = setTimeout(() => changeCriteria({ term: search.trim() }), 250);
@@ -613,6 +605,11 @@ function AdminManageReports() {
     damage_type: filterType === "All" ? undefined : filterType.toLowerCase(),
     sort_by: sortCol, sort_dir: sortDir, ...dateRange(filterDate, asOf),
   }), [term, filterBarangay, filterStatus, filterSeverity, filterType, sortCol, sortDir, filterDate, repeatDamage, asOf]);
+
+  const initial = peek(getReportsUrl({ ...params, include_repeat_damage: true, page, page_size: PAGE_SIZE }))?.data;
+  const [reports,    setReports]    = useState(initial?.results ?? []);
+  const [totalCount, setTotalCount] = useState(initial?.total ?? 0);
+  const [loading,    setLoading]    = useState(!initial);
 
   const [selected, setSelected] = useState(new Set());
 
@@ -775,12 +772,12 @@ function AdminManageReports() {
     });
   }, []);
 
-  useEffect(() => { fetchProjects(); }, [fetchProjects]);
+  useEffect(() => { fetchProjects(); }, [fetchProjects, version]);
 
   useEffect(() => {
     let active = true;
     async function loadPage() {
-      setLoading(true);
+      setLoading(!peek(getReportsUrl({ ...params, include_repeat_damage: true, page, page_size: PAGE_SIZE })));
       setError(null);
       setExportError("");
       setSelected(new Set());
@@ -809,7 +806,7 @@ function AdminManageReports() {
     }
     loadPage();
     return () => { active = false; };
-  }, [params, page]);
+  }, [params, page, version]);
 
   const handleSort = col => changeCriteria({
     sortCol: col,
@@ -836,9 +833,7 @@ function AdminManageReports() {
         <div className="filters-top-row">
           <h2 className="manage-title">Manage Reports</h2>
           <div className="refresh-area">
-            <button className="refresh-btn" onClick={refresh}>
-              <IcoRefresh size={12} /> Refresh
-            </button>
+            <RefreshButton />
           </div>
         </div>
 
@@ -1057,7 +1052,7 @@ function AdminManageReports() {
 
             <tbody role="rowgroup">
               {loading || pendingSearch ? (
-                <tr role="row"><td role="cell" colSpan={10} className="no-data" aria-live="polite">Loading reports…</td></tr>
+                <tr><td colSpan={10}><LoadingSkeleton label="Loading reports" columns={10} /></td></tr>
               ) : reports.length === 0 ? (
                 <tr role="row"><td role="cell" colSpan={10} className="no-data">No reports found</td></tr>
               ) : reports.map(r => {

@@ -1,3 +1,7 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import { useRequest } from "../../hooks/useRequest";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
@@ -10,7 +14,7 @@ import {
 } from "lucide-react";
 import { getContractorProject, acceptProject, declineProject, completeProject } from "../../api/contractor";
 import { getRepairReview } from "../../api/projects";
-import { getComments, addComment } from "../../api/reports";
+import { addComment } from "../../api/reports";
 import { resolveMediaUrl } from "../../utils/mediaUrl";
 import SeverityBadge from "../../components/SeverityBadge.jsx";
 import ConfirmSubmitModal from "../PopUps/ConfirmSubmitModal.jsx";
@@ -130,8 +134,8 @@ function MaterialRow({ row, index, onChange, onRemove, disabled }) {
 
 /* ── Comment thread ─────────────────────────────────────────────────────────── */
 function CommentThread({ reportId }) {
-  const [comments,     setComments]     = useState([]);
-  const [loading,      setLoading]      = useState(true);
+  const { data, loading } = useRequest(reportId ? `/reports/${reportId}/comments` : null);
+  const comments = Array.isArray(data) ? data : [];
   const [text,         setText]         = useState("");
   const [sending,      setSending]      = useState(false);
   const [sendErr,      setSendErr]      = useState(null);
@@ -139,18 +143,6 @@ function CommentThread({ reportId }) {
   const [expanded,     setExpanded]     = useState(true);
   const endRef = useRef(null);
 
-  const loadComments = useCallback(async () => {
-    if (!reportId) return;
-    setLoading(true);
-    const res = await getComments(reportId);
-    setLoading(false);
-    if (res.success) {
-      const arr = Array.isArray(res.data) ? res.data : [];
-      setComments(arr);
-    }
-  }, [reportId]);
-
-  useEffect(() => { loadComments(); }, [loadComments]);
 
   const handleSend = async () => {
     const trimmed = text.trim();
@@ -166,7 +158,6 @@ function CommentThread({ reportId }) {
     setText("");
     setSent(true);
     setTimeout(() => setSent(false), 3000);
-    await loadComments();
     setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
   };
 
@@ -197,7 +188,7 @@ function CommentThread({ reportId }) {
       {expanded && (
         <div className="cpd-thread-body">
           {loading ? (
-            <p className="cpd-thread-loading">Loading messages…</p>
+            <LoadingSkeleton label="Loading messages" />
           ) : comments.length === 0 ? (
             <p className="cpd-thread-empty">
               No messages yet. Use this thread to communicate with the admin about this project.
@@ -300,8 +291,10 @@ export default function ContractorProjectDetail() {
   const navigate      = useNavigate();
 
   /* ── Project data ─────────────────────────────────────────────────────── */
-  const [project,     setProject]     = useState(location.state?.project ?? null);
-  const [loadingData, setLoadingData] = useState(!location.state?.project);
+  const version = useCacheRevision("contractor");
+  const cached = peek(`/contractor/projects/${projectId}`)?.data ?? location.state?.project;
+  const [project,     setProject]     = useState(cached ?? null);
+  const [loadingData, setLoadingData] = useState(!cached);
   const [dataError,   setDataError]   = useState(null);
 
   /* ── Lightbox ─────────────────────────────────────────────────────────── */
@@ -334,18 +327,19 @@ export default function ContractorProjectDetail() {
 
   /* ── Load project if not in navigation state ──────────────────────────── */
   useEffect(() => {
-    if (project) return;
-    setLoadingData(true);
+    let active = true;
     setDataError(null);
     getContractorProject(projectId)
       .then((res) => {
+        if (!active) return;
         if (!res.success) { setDataError(res.error || "Could not load project."); return; }
         if (!res.data) setDataError("Project not found.");
         else           setProject(res.data);
       })
-      .catch(() => setDataError("Network error loading project."))
-      .finally(() => setLoadingData(false));
-  }, [projectId, project]);
+      .catch(() => active && setDataError("Network error loading project."))
+      .finally(() => active && setLoadingData(false));
+    return () => { active = false; };
+  }, [projectId, version]);
 
   useEffect(() => {
     let active = true;
@@ -353,7 +347,7 @@ export default function ContractorProjectDetail() {
       if (active) setReviewResult(result);
     });
     return () => { active = false; };
-  }, [projectId, reviewRefresh]);
+  }, [projectId, reviewRefresh, version]);
 
   /* ── Cleanup object URLs on unmount ──────────────────────────────────── */
   useEffect(() => {
@@ -542,10 +536,7 @@ export default function ContractorProjectDetail() {
   if (loadingData) {
     return (
       <div className="cpd-page">
-        <div className="cpd-loading">
-          <div className="cpd-spinner" />
-          Loading project…
-        </div>
+        <LoadingSkeleton label="Loading project" />
       </div>
     );
   }

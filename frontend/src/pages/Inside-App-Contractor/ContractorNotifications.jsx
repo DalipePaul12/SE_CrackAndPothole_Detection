@@ -1,3 +1,4 @@
+import RefreshButton from "../../components/RefreshButton";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -7,7 +8,6 @@ import React, { useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import "../Inside-App-User/Notifications.css";
-import "./ContractorNotifications.css";
 import { useNotificationContext } from "../Contexts/NotificationContext.jsx";
 import { getReport } from "../../api/reports";
 
@@ -388,17 +388,20 @@ export default function ContractorNotifications() {
             <div className="notif-page-title-group">
               <div className="notif-page-icon-wrap"><Bell size={20} /></div>
               <div>
-                <h1 className="notif-page-title">Notifications</h1>
+                <div className="notif-heading-line">
+                  <h1 className="notif-page-title">Notifications</h1>
+                  {unreadCount > 0 && (
+                    <span className="notif-count-pill">
+                    <Bell size={10} /> {unreadCount} unread
+                    </span>
+                  )}
+                </div>
                 <p className="notif-page-subtitle">Project updates and admin messages</p>
               </div>
-              {unreadCount > 0 && (
-                <span className="notif-count-pill">
-                  <Bell size={10} /> {unreadCount} unread
-                </span>
-              )}
             </div>
 
             <div className="notif-header-actions">
+              <RefreshButton />
               {unreadCount > 0 && (
                 <button
                   className="notif-mark-all-btn"
@@ -411,6 +414,7 @@ export default function ContractorNotifications() {
                 </button>
               )}
               <button
+                aria-label="Notification settings"
                 className={`notif-settings-btn ${showSettings ? "active" : ""}`}
                 onClick={() => setShowSettings(v => !v)}
               >

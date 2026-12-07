@@ -1,9 +1,10 @@
+import RefreshButton from "../../components/RefreshButton";
 import ReportDialog from "../../components/ReportDialog";
 import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
-  ClipboardList, RefreshCw, AlertCircle, AlertTriangle,
+  ClipboardList, AlertCircle, AlertTriangle,
   CheckCircle2, Wrench, MapPin, Calendar, X, ArrowRight,
 } from "lucide-react";
 import SeverityBadge from "../../components/SeverityBadge.jsx";
@@ -267,15 +268,7 @@ export default function ContractorAssignedProjects() {
             Projects awaiting your acceptance or currently in progress.
           </p>
         </div>
-        <button
-          className="cap-refresh-btn"
-          onClick={refetch}
-          disabled={loading}
-          aria-label="Refresh"
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          Refresh
-        </button>
+        <RefreshButton />
       </div>
 
       {/* ── Filter tabs ────────────────────────────────────────────────── */}

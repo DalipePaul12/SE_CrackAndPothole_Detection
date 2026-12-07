@@ -1366,16 +1366,10 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
 ═══════════════════════════════════════════════ */
 @media (max-width: 768px) {
   .mv-topbar  { padding: 0 1rem; }
-  .mv-stat-pills { display: none; }
-  .mv-controls-row { padding: 0.5rem 1rem; flex-wrap: wrap; }
-  .mv-search-wrap  { width: 100%; }
+  .mv-controls-row { padding: 0.5rem 1rem; }
   .mv-search,
   .mv-search:focus { width: 100% !important; }
-  .mv-seg-group    { flex: 1; }
-  .mv-seg-btn      { flex: 1; justify-content: center; }
-  .mv-result-count { display: none; }
 
-  .mv-panel { height: 70vh; max-height: 70vh; }
 
   .mv-panel-body { padding: 0.7rem 0.9rem 1.2rem; gap: 0.8rem; }
   .mv-panel-media, .mv-panel-image img { height: 210px; }
@@ -1410,9 +1404,6 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
     order: 3;
     gap: 0.35rem;
   }
-  .mv-pill--blue, .mv-pill--green { display: none; }
-  .mv-tile-group { display: none; }
-  .mv-panel      { height: 75vh; max-height: 75vh; }
   .mv-panel-image img, .mv-panel-media { height: 190px; }
   .mv-frame-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mv-lightbox { padding: 0.5rem; }
@@ -1456,10 +1447,14 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
 @media (max-width: 768px) {
   .mv-topbar { height: auto; min-height: 46px; gap: 6px; flex-wrap: wrap; }
   .mv-topbar-left { flex-shrink: 1; }
-  .mv-stat-pills { min-width: 0; flex-wrap: wrap; }
-  .mv-controls-row { gap: 6px; overflow: visible; }
-  .mv-controls-right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-  .mv-search-wrap, .mv-search { width: 100%; min-width: 0; max-width: 100%; }
+  .mv-stat-pills { width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .mv-stat-pills > * { flex: none; }
+  .mv-controls-row { gap: 6px; overscroll-behavior-x: contain; }
+  .mv-controls-row > * { flex: none; }
+  .mv-search-wrap { width: min(13rem, 60vw); }
+  .mv-root:has(.mv-panel--open) > :is(.mv-topbar, .mv-controls, .mv-strip) { display: none; }
+  .mv-map-wrap--panel { visibility: hidden; isolation: isolate; }
+  .mv-panel { position: absolute; inset: 0; height: 100%; max-height: none; border-radius: 0; }
   .mv-strip { height: 90px; min-height: 90px; }
 }
 

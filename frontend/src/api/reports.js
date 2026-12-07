@@ -79,7 +79,7 @@ export async function checkNearbyDuplicates(payload) {
 export const submitReport = createReport;
 
 
-export async function getReports(params = {}) {
+export function getReportsUrl(params = {}) {
   const qs = buildQS({
     status:      params.status,
     barangay:    params.barangay,
@@ -98,7 +98,11 @@ export async function getReports(params = {}) {
     page:        params.page      ?? 1,
     page_size:   params.page_size ?? 15,
   });
-  const res = await api.get(`/reports${qs}`);
+  return `/reports${qs}`;
+}
+
+export async function getReports(params = {}) {
+  const res = await api.get(getReportsUrl(params));
   return unwrap(res);
 }
 
@@ -128,13 +132,17 @@ export async function getReportsForExport(params) {
 }
 
 
-export async function getMyReports(params = {}) {
+export function getMyReportsUrl(params = {}) {
   const qs = buildQS({
     status:    params.status,
     page:      params.page      ?? 1,
     page_size: params.page_size ?? 50,
   });
-  const res = await api.get(`/reports/mine${qs}`);
+  return `/reports/mine${qs}`;
+}
+
+export async function getMyReports(params = {}) {
+  const res = await api.get(getMyReportsUrl(params));
   return unwrap(res);
 }
 
@@ -142,8 +150,8 @@ export async function getMyReports(params = {}) {
 export const fetchMyReports = getMyReports;
 
 
-export async function getReport(reportId) {
-  const res = await api.get(`/reports/${reportId}`);
+export async function getReport(reportId, options) {
+  const res = await api.get(`/reports/${reportId}`, options);
   return unwrap(res);
 }
 
@@ -225,14 +233,14 @@ export async function reconcileMedia(reportId, file, uploadId) {
   if (!uploadId) return uploadMedia(reportId, file);
   const matches = (report) => report?.media_attachments?.find(({ file_url }) =>
     file_url?.includes(`/${reportId}/${uploadId.replaceAll("-", "")}_`));
-  const known = await getReport(reportId);
+  const known = await getReport(reportId, { cache: "no-store" });
   if (!known.success) return { success: false, error: "Could not check the report’s saved evidence. Check again before retrying." };
   const attachment = matches(known.data);
   if (attachment) return { success: true, data: attachment };
 
   const uploaded = await uploadMedia(reportId, file, null, uploadId);
   if (uploaded.success) return uploaded;
-  const confirmed = await getReport(reportId);
+  const confirmed = await getReport(reportId, { cache: "no-store" });
   if (!confirmed.success) return { success: false, error: "Could not confirm whether the photo was saved. Check again before retrying." };
   const saved = matches(confirmed.data);
   return saved ? { success: true, data: saved } : uploaded;

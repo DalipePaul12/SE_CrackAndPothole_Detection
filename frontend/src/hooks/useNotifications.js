@@ -1,3 +1,5 @@
+import { invalidate, reportGroups } from "../api/requestCache";
+import { useCacheRevision } from "./useCacheRevision";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWebSocket } from "./useWebSocket";
 import {
@@ -14,6 +16,7 @@ export function useNotifications(active, token) {
   const [loading, setLoading] = useState(active);
   const [error, setError] = useState(null);
   const [liveNotification, setLiveNotification] = useState(null);
+  const version = useCacheRevision("notifications");
   const latestRequest = useRef(0);
 
   const refetch = useCallback(async () => {
@@ -40,29 +43,24 @@ export function useNotifications(active, token) {
       previous.some((notice) => notice.id === data.id) ? previous : [data, ...previous]
     ));
     setLiveNotification(data);
-    void refetch();
-  }, [refetch]);
+    invalidate("notifications", ...(data.report_id || data.subject_report_id || data.project_id ? reportGroups : []));
+  }, []);
 
   const { connected: wsConnected } = useWebSocket(handleMessage, active, token);
 
   useEffect(() => {
     if (!active) return;
     void refetch();
-    const interval = setInterval(refetch, wsConnected ? 60_000 : 20_000);
-    window.addEventListener("focus", refetch);
     return () => {
       latestRequest.current += 1;
-      clearInterval(interval);
-      window.removeEventListener("focus", refetch);
     };
-  }, [active, refetch, wsConnected]);
+  }, [active, refetch, version]);
 
   const change = useCallback(async (action, ...args) => {
     if (!active) return false;
     const result = await action(...args);
-    if (result.success) await refetch();
     return result.success;
-  }, [active, refetch]);
+  }, [active]);
 
   const markAsRead = useCallback((id) => change(markAsReadApi, id), [change]);
 
@@ -71,6 +69,6 @@ export function useNotifications(active, token) {
     markAsRead,
     markAllAsRead: () => change(markAllAsReadApi),
     remove: (id) => change(deleteNotification, id),
-    refetch,
+    refetch: () => invalidate("notifications"),
   };
 }

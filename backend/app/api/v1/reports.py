@@ -529,14 +529,17 @@ async def get_my_report_stats(
     aggregate query. Used by the MySubmissions stat cards so they reflect
     the true total across all pages, not just the current page.
     """
+    month = datetime.now(ZoneInfo("Asia/Manila")).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    boundaries = [month, (month + timedelta(days=32)).replace(day=1)]
+    for _ in range(5):
+        boundaries.insert(0, (boundaries[0] - timedelta(days=1)).replace(day=1))
+    periods = list(zip(boundaries, boundaries[1:]))
     row = (await db.execute(
         select(
             func.count().label("total"),
-            func.count(1).filter(Report.status == ReportStatus.PENDING.value).label("pending"),
-            func.count(1).filter(Report.status == ReportStatus.VERIFIED.value).label("verified"),
-            func.count(1).filter(Report.status == ReportStatus.IN_PROGRESS.value).label("in_progress"),
-            func.count(1).filter(Report.status == ReportStatus.RESOLVED.value).label("resolved"),
-            func.count(1).filter(Report.status == ReportStatus.DECLINED.value).label("declined"),
+            *(func.count().filter(Report.status == status.value).label(status.value) for status in ReportStatus),
+            *(func.count().filter(Report.created_at >= start, Report.created_at < end).label(start.strftime("%Y_%m"))
+              for start, end in periods),
             func.count(1).filter(Report.ai_severity == SeverityLevel.critical.value).label("critical"),
         ).where(Report.owner_id == current_user.id)
     )).one()
@@ -547,11 +550,9 @@ async def get_my_report_stats(
 
     return {
         "total":       total,
-        "pending":     row.pending     or 0,
-        "verified":    row.verified    or 0,
-        "in_progress": row.in_progress or 0,
-        "resolved":    resolved,
-        "declined":    row.declined    or 0,
+        **{status.value: row._mapping[status.value] for status in ReportStatus},
+        "months": [{"label": start.strftime("%b"), "count": row._mapping[start.strftime("%Y_%m")]}
+                   for start, _ in periods],
         "critical":    row.critical    or 0,
         "rep_score":   rep_score,
     }

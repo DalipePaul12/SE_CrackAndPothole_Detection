@@ -4,10 +4,11 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
 import { useAuthContext } from "../pages/Contexts/AuthContext.jsx";
+import { useNotifications } from "../pages/Contexts/NotificationContext";
 import ConfirmChangesModal from "../pages/PopUps/ConfirmChangesModal.jsx";
 import {
   LayoutDashboard, BookOpen, Map, ClipboardList, BookText, GitBranch,
-  Sun, Moon, ChevronLeft, ChevronRight, LogOut, Settings, Users, ScrollText
+  Sun, Moon, ChevronLeft, ChevronRight, LogOut, Settings, Users, ScrollText, Bell
 } from "lucide-react";
 
 /* ── Logo using /snap.jpg with SVG fallback ── */
@@ -50,6 +51,7 @@ function AdminSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
   const navigate = useNavigate();
   const { isDark, toggle } = useDarkMode();
   const { user } = useAuthContext();
+  const { unreadCount } = useNotifications();
   const isSuperAdmin = user?.role === "superadmin";
   const [isMobile, setIsMobile] = useState(window.innerWidth < NAVIGATION_BREAKPOINT);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -78,6 +80,7 @@ function AdminSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
     { to: "/adminpanel/requests", icon: ClipboardList, label: "Manage Requests" },
     { to: "/adminpanel/managereports", icon: BookText, label: "Manage Reports" },
     { to: "/adminpanel/managestreets", icon: GitBranch, label: "Manage Streets" },
+    { to: "/adminpanel/notifications", icon: Bell, label: "Notifications", badge: unreadCount },
   ];
 
   return (
@@ -118,11 +121,16 @@ function AdminSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
           to={item.to}
           onClick={onClose}
           className={`admin-nav-link ${isActive ? "active" : ""}`}
+          aria-current={isActive ? "page" : undefined}
+          aria-label={item.badge > 0 ? `${item.label}, ${item.badge} unread` : item.label}
           title={isCollapsed ? item.label : ""}
         >
           <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
           <span className={isCollapsed ? "hidden" : ""}>{item.label}</span>
-          {isCollapsed && isActive && <span className="admin-active-dot" />}
+          {item.badge > 0 && (
+            <b className="user-notification-badge" aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}</b>
+          )}
+          {isCollapsed && isActive && !item.badge && <span className="admin-active-dot" />}
         </Link>
       );
     })}

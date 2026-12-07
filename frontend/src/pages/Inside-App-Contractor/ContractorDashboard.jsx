@@ -1,6 +1,8 @@
+import MonthlyCurve from "../../components/MonthlyCurve";
+import DashboardGreeting from "../../components/DashboardGreeting";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, Wrench, CheckCircle2, RefreshCw, AlertCircle, ArrowRight, TrendingUp, PieChart, Timer } from "lucide-react";
+import { ClipboardList, Wrench, CheckCircle2, AlertCircle, ArrowRight, TrendingUp, PieChart, Timer } from "lucide-react";
 import SeverityBadge from "../../components/SeverityBadge.jsx";
 import { useContractorProjects } from "../../hooks/useContractorProjects.js";
 import "./ContractorDashboard.css";
@@ -86,7 +88,6 @@ export default function ContractorDashboard() {
     }
 
     const months = [...monthCounts.values()];
-    const maxMonthly = Math.max(1, ...months.map((m) => m.count));
     const sevTotal = Math.max(1, critical + nonCritical);
 
     const damageTypes = [...damageCounts.entries()]
@@ -98,7 +99,7 @@ export default function ContractorDashboard() {
       }));
     const damageTotal = Math.max(1, damageTypes.reduce((sum, d) => sum + d.count, 0));
 
-    return { critical, nonCritical, sevTotal, months, maxMonthly, damageTypes, damageTotal };
+    return { critical, nonCritical, sevTotal, months, damageTypes, damageTotal };
   }, [projects]);
   /* Most recent 5 projects for the preview list */
   const recent = useMemo(
@@ -111,6 +112,7 @@ export default function ContractorDashboard() {
 
   return (
     <div className="c-dashboard">
+      <DashboardGreeting role="Contractor" />
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="c-dashboard-hero">
         <h1 className="c-dashboard-title">Contractor Dashboard</h1>
@@ -215,19 +217,7 @@ export default function ContractorDashboard() {
                 <TrendingUp size={16} aria-hidden="true" /> Completions — Last 6 Months
               </h2>
             </div>
-            <div className="c-month-chart">
-              {chartData.months.map((m) => (
-                <div className="c-month-col" key={m.label}>
-                  <div className="c-month-bar-track">
-                    <div className="c-month-bar-fill"
-                      style={{ height: `${(m.count / chartData.maxMonthly) * 100}%` }}
-                      title={`${m.count} completed`} />
-                  </div>
-                  <span className="c-month-label">{m.label}</span>
-                  <span className="c-month-count">{m.count}</span>
-                </div>
-              ))}
-            </div>
+            <MonthlyCurve data={chartData.months} name="Completed projects" />
           </div>
 
           <div className="c-dash-section c-perf-card">
@@ -265,14 +255,6 @@ export default function ContractorDashboard() {
         <div className="c-dash-section-header">
           <h2 className="c-dash-section-title">Recent Projects</h2>
           <div className="c-dash-section-actions">
-            <button
-              className="c-dash-refresh"
-              onClick={refetch}
-              disabled={loading}
-              aria-label="Refresh"
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-            </button>
             <Link to="/contractorpanel/projects" className="c-dash-see-all">
               See all <ArrowRight size={13} aria-hidden="true" />
             </Link>

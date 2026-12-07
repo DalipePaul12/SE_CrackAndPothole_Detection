@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
@@ -14,9 +15,6 @@ import {
   FaTools,
   FaCheckCircle,
   FaCamera,
-  FaLock,
-  FaEye,
-  FaEyeSlash,
   FaTimes,
   FaStar,
   FaSortAmountDown,
@@ -440,7 +438,6 @@ function MyProfile() {
     loading: profileLoading,
     update,
     saving,
-    updatePassword,
   } = useUser();
 
   const { reports, loading: reportsLoading } = useReports({ mine: true });
@@ -471,11 +468,6 @@ function MyProfile() {
   const [saveError, setSaveError]   = useState("");
   const [formErrors, setFormErrors] = useState({});
 
-  const [pwData, setPwData]     = useState({ current: "", newPw: "", confirm: "" });
-  const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw]     = useState({ current: false, newPw: false, confirm: false });
-
-  const [avatarPreview, setAvatarPreview] = useState(null);
   const [uploading, setUploading]         = useState(false);
   const avatarInputRef                    = useRef(null);
 
@@ -565,6 +557,7 @@ function MyProfile() {
   /* ─── Avatar Upload ─── */
   const handleAvatarChange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = "";
     if (!file) return;
     if (!["image/jpeg", "image/png"].includes(file.type)) {
       showToast("Only JPEG or PNG images are allowed.", "error");
@@ -574,19 +567,23 @@ function MyProfile() {
       showToast("File too large. Maximum size is 5 MB.", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => setAvatarPreview(ev.target.result);
-    reader.readAsDataURL(file);
     setUploading(true);
+    const source = URL.createObjectURL(file);
     try {
-      const fd = new FormData();
-      fd.append("profile_picture", file);
-      await update(fd);
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const scale = Math.min(1, 256 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      await update({ profile_picture_url: canvas.toDataURL("image/png") });
       showToast("Profile picture updated!", "success");
     } catch {
       showToast("Failed to upload picture. Try again.", "error");
-      setAvatarPreview(null);
     } finally {
+      URL.revokeObjectURL(source);
       setUploading(false);
     }
   };
@@ -625,49 +622,16 @@ function MyProfile() {
     }
   };
 
-  /* ─── Change Password ─── */
-  const [pwLoading, setPwLoading] = useState(false);
-
-  const handleChangePassword = async () => {
-    const errors = {};
-    if (!pwData.current)
-      errors.current = "Current password is required.";
-    if (!pwData.newPw)
-      errors.newPw = "New password is required.";
-    else if (pwData.newPw.length < 8)
-      errors.newPw = "Password must be at least 8 characters.";
-    if (pwData.newPw !== pwData.confirm)
-      errors.confirm = "Passwords do not match.";
-    setPwErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setPwLoading(true);
-    try {
-      const success = await updatePassword(pwData.current, pwData.newPw);
-      if (success) {
-        setPwData({ current: "", newPw: "", confirm: "" });
-        setPwErrors({});
-        showToast("Password changed successfully!", "success");
-      } else {
-        showToast("Failed to change password. Check your current password.", "error");
-      }
-    } catch (err) {
-      showToast(err.message || "Password change failed.", "error");
-    } finally {
-      setPwLoading(false);
-    }
-  };
-
   /* ─── Loading state ─── */
   if (profileLoading)
     return (
       <div className="myprofile-container">
-        <p className="loading-text">Loading profile…</p>
+        <LoadingSkeleton label="Loading profile" />
       </div>
     );
 
   const profilePicSrc =
-    avatarPreview || profile?.profile_picture_url || "/snap.jpg";
+    profile?.profile_picture_url || "/snap.jpg";
 
   return (
     <>
@@ -785,7 +749,7 @@ function MyProfile() {
             </div>
 
             {reportsLoading ? (
-              <p className="loading-text">Loading reports…</p>
+              <LoadingSkeleton label="Loading reports" />
             ) : filteredReports.length === 0 ? (
               <div className="no-reports">
                 <h3>No Reports Found</h3>
@@ -886,7 +850,6 @@ function MyProfile() {
         {activeTab === "settings" && formData && (
           <div className="profile-settings">
             <h3>Profile Settings</h3>
-            <p>Customize your profile in Snap2Fix</p>
 
             <div className="settings-avatar">
               <div className="avatar-wrapper">
@@ -895,6 +858,7 @@ function MyProfile() {
                   <FaCamera className="change-camera-icon" />
                   <input
                     ref={avatarInputRef}
+                    disabled={uploading}
                     type="file"
                     accept="image/jpeg,image/png"
                     hidden
@@ -902,6 +866,7 @@ function MyProfile() {
                   />
                 </label>
               </div>
+              <button type="button" className="profile-photo-action" disabled={uploading} onClick={() => avatarInputRef.current?.click()}>Change photo</button>
               {uploading && (
                 <div className="upload-progress-wrap">
                   <div className="upload-progress-bar">
@@ -913,11 +878,12 @@ function MyProfile() {
             </div>
 
             <div className="settings-form">
-              <label>Full Name</label>
+              <label htmlFor="profile-full_name">Full Name</label>
               <div className="input-with-icon">
                 <IoPersonSharp className="input-icon" />
                 <input
                   type="text"
+                  id="profile-full_name"
                   value={formData.full_name}
                   onChange={(e) => {
                     setFormData({ ...formData, full_name: e.target.value });
@@ -932,11 +898,12 @@ function MyProfile() {
                 <p className="field-error"><BiError /> {formErrors.full_name}</p>
               )}
 
-              <label>Barangay</label>
+              <label htmlFor="profile-barangay">Barangay</label>
               <div className="input-with-icon">
                 <MdLocationOn className="input-icon" />
                 <input
                   type="text"
+                  id="profile-barangay"
                   value={formData.barangay}
                   onChange={(e) => {
                     setFormData({ ...formData, barangay: e.target.value });
@@ -951,11 +918,12 @@ function MyProfile() {
                 <p className="field-error"><BiError /> {formErrors.barangay}</p>
               )}
 
-              <label>City</label>
+              <label htmlFor="profile-city">City</label>
               <div className="input-with-icon">
                 <MdLocationOn className="input-icon" />
                 <input
                   type="text"
+                  id="profile-city"
                   value={formData.city}
                   onChange={(e) => {
                     setFormData({ ...formData, city: e.target.value });
@@ -986,92 +954,6 @@ function MyProfile() {
               </button>
             </div>
 
-            <div className="change-password-section">
-              <h4><FaLock /> Change Password</h4>
-
-              <div className="settings-form">
-                <label>Current Password</label>
-                <div className="input-with-icon">
-                  <FaLock className="input-icon" />
-                  <input
-                    type={showPw.current ? "text" : "password"}
-                    value={pwData.current}
-                    onChange={(e) => {
-                      setPwData({ ...pwData, current: e.target.value });
-                      setPwErrors({ ...pwErrors, current: "" });
-                    }}
-                    placeholder="Current Password"
-                    className={pwErrors.current ? "input-error" : ""}
-                  />
-                  <button
-                    type="button"
-                    className="pw-toggle"
-                    onClick={() => setShowPw((s) => ({ ...s, current: !s.current }))}
-                  >
-                    {showPw.current ? <FaEyeSlash /> : <FaEye />}
-                  </button>
-                </div>
-                {pwErrors.current && (
-                  <p className="field-error"><BiError /> {pwErrors.current}</p>
-                )}
-
-                <label>New Password</label>
-                <div className="input-with-icon">
-                  <FaLock className="input-icon" />
-                  <input
-                    type={showPw.newPw ? "text" : "password"}
-                    value={pwData.newPw}
-                    onChange={(e) => {
-                      setPwData({ ...pwData, newPw: e.target.value });
-                      setPwErrors({ ...pwErrors, newPw: "" });
-                    }}
-                    placeholder="New Password (min 8 chars)"
-                    className={pwErrors.newPw ? "input-error" : ""}
-                  />
-                  <button
-                    type="button"
-                    className="pw-toggle"
-                    onClick={() => setShowPw((s) => ({ ...s, newPw: !s.newPw }))}
-                  >
-                    {showPw.newPw ? <FaEyeSlash /> : <FaEye />}
-                  </button>
-                </div>
-                {pwErrors.newPw && (
-                  <p className="field-error"><BiError /> {pwErrors.newPw}</p>
-                )}
-
-                <label>Confirm Password</label>
-                <div className="input-with-icon">
-                  <FaLock className="input-icon" />
-                  <input
-                    type={showPw.confirm ? "text" : "password"}
-                    value={pwData.confirm}
-                    onChange={(e) => {
-                      setPwData({ ...pwData, confirm: e.target.value });
-                      setPwErrors({ ...pwErrors, confirm: "" });
-                    }}
-                    placeholder="Confirm New Password"
-                    className={pwErrors.confirm ? "input-error" : ""}
-                  />
-                  <button
-                    type="button"
-                    className="pw-toggle"
-                    onClick={() => setShowPw((s) => ({ ...s, confirm: !s.confirm }))}
-                  >
-                    {showPw.confirm ? <FaEyeSlash /> : <FaEye />}
-                  </button>
-                </div>
-                {pwErrors.confirm && (
-                  <p className="field-error"><BiError /> {pwErrors.confirm}</p>
-                )}
-              </div>
-
-              <div className="settings-actions" style={{ marginTop: "16px" }}>
-                <button className="save" onClick={handleChangePassword} disabled={pwLoading}>
-                  {pwLoading ? "Changing…" : "Change Password"}
-                </button>
-              </div>
-            </div>
           </div>
         )}
       </div>

@@ -1,11 +1,9 @@
 import "./AppHeader.css";
-import { Bell, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { useNotifications } from "../pages/Contexts/NotificationContext";
 
 function AppHeader({ onMenuClick, isCollapsed, isSidebarOpen }) {
-  const { unreadCount } = useNotifications();
 
   return (
     <header className={`app-header ${isCollapsed ? "collapsed" : ""}`}>
@@ -19,13 +17,6 @@ function AppHeader({ onMenuClick, isCollapsed, isSidebarOpen }) {
         </Link>
       </div>
 
-      <div className="app-header-right">
-        <Link className="app-header-alerts" to="/dashboard/notifications"
-          aria-label={unreadCount ? "Notifications, " + unreadCount + " unread" : "Notifications"}>
-          <Bell size={20} aria-hidden="true" />
-          {unreadCount > 0 && <span aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-        </Link>
-      </div>
     </header>
   );
 }

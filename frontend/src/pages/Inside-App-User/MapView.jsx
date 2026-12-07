@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
@@ -22,7 +23,7 @@ import {
   MapPin, AlertTriangle, Clock, CheckCircle2,
   BarChart2, Layers, Search, X, Maximize2,
   Navigation, SlidersHorizontal, ChevronDown,
-  Flame, Circle as CircleIcon, Map, RefreshCw,
+  Flame, Circle as CircleIcon, Map, 
 } from "lucide-react";
 
 // ─── Image / Video helper ────────────────────────────────────────────────────
@@ -603,14 +604,6 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
                 <strong>{filtered.length}</strong>{" "}
                 {filtered.length !== 1 ? "reports" : "report"}
               </span>
-              <button
-                className="mv-ctrl-btn"
-                onClick={() => refetch?.()}
-                title="Refresh"
-                aria-label="Refresh reports"
-              >
-                <RefreshCw size={14} />
-              </button>
 
               <button
                 className={`mv-filter-toggle${filtersOpen ? " mv-filter-toggle--active" : ""}`}
@@ -699,8 +692,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
 
             {loading ? (
               <div className="mv-state-view">
-                <div className="mv-spinner" role="status" aria-label="Loading map" />
-                <p>Loading map data…</p>
+                <LoadingSkeleton label="Loading map data" />
               </div>
             ) : error ? (
               <div className="mv-state-view mv-state-view--error">

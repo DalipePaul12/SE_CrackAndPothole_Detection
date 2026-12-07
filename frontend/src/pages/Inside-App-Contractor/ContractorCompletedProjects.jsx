@@ -1,7 +1,8 @@
+import RefreshButton from "../../components/RefreshButton";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  CheckCircle2, RefreshCw, AlertCircle, MapPin,
+  CheckCircle2, AlertCircle, MapPin,
   Calendar, DollarSign, FileText, ChevronDown, ChevronUp,
   ArrowRight, Hash, Wrench, ClipboardList,
 } from "lucide-react";
@@ -220,15 +221,7 @@ export default function ContractorCompletedProjects() {
             Your work history — all projects you have successfully completed.
           </p>
         </div>
-        <button
-          className="ccp-refresh-btn"
-          onClick={refetch}
-          disabled={loading}
-          aria-label="Refresh"
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          Refresh
-        </button>
+        <RefreshButton />
       </div>
 
       {/* ── Summary count ───────────────────────────────────────────────── */}

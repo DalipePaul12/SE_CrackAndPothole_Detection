@@ -118,6 +118,7 @@ body.dark {
   pointer-events: none;
 }
 /* Collapsed sidebar: badge sits at the top-right corner of the nav item */
+.admin-sidebar.collapsed:not(.mobile-open) .user-notification-badge,
 .user-sidebar.collapsed .user-notification-badge.collapsed-badge {
   position: absolute;
   top: 4px;

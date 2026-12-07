@@ -1,59 +1,14 @@
-import { useState, useEffect, useRef } from "react";
+import { useRequest } from "./useRequest";
+import { useState } from "react";
 import {
-  getMyProfile,
   updateMyProfile,
   changePassword,
 } from "../api/users";
 
 export function useUser() {
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data: profile, loading } = useRequest("/users/me");
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-
-  const abortRef = useRef(false);
-
-  useEffect(() => {
-    const token = localStorage.getItem("access_token");
-
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    abortRef.current = false;
-
-    const fetchProfile = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const res = await getMyProfile();
-
-        if (!res?.success) {
-          throw new Error(res?.error || "Failed to load profile");
-        }
-
-        if (!abortRef.current) {
-          setProfile(res.data);
-        }
-      } catch (err) {
-        if (!abortRef.current) {
-          console.log("profile fetch error:", err.message);
-        }
-      } finally {
-        if (!abortRef.current) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchProfile();
-
-    return () => {
-      abortRef.current = true;
-    };
-  }, []);
 
   const update = async (data) => {
     try {
@@ -66,11 +21,10 @@ export function useUser() {
         throw new Error(res?.error || "Update failed");
       }
 
-      setProfile(res.data);
       return res.data;
     } catch (err) {
       setError(err.message || "Update failed");
-      return null;
+      throw err;
     } finally {
       setSaving(false);
     }

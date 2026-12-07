@@ -1,3 +1,7 @@
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { getReportsUrl } from "../../api/reports";
 import Toast, { ToastStack } from "../../components/Toast";
 import { MALABON_BARANGAYS } from "../../utils/geolocationUtils";
 import ReportDialog from "../../components/ReportDialog";
@@ -6,7 +10,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./AdminAllReports.css";
 import ConfirmChangesModal from "../PopUps/ConfirmChangesModal";
-import { getReport, getReports, getReportsForExport, updateReport, deleteReport, addComment } from "../../api/reports";
+import { getComments, getReport, getReports, getReportsForExport, updateReport, deleteReport, addComment } from "../../api/reports";
 import { getProjects, getProjectCompletion, getAvailableContractors, assignContractor, createProject } from "../../api/projects";
 import { sendNotification } from "../../api/notifications";
 import { REPORT_STATUS } from "../../constants/reportStatus";
@@ -21,7 +25,6 @@ import {
   FileText as FileIcon, ImageIcon, MessageSquare, Shield, Activity, Play,
 } from "lucide-react";
 
-const BASE_URL    = import.meta.env.VITE_API_URL || "";
 const PAGE_SIZE   = 20;
 const manilaDay = (daysAgo = 0) => new Date(Date.now() + 8 * 3600000 - daysAgo * 86400000).toISOString().slice(0, 10);
 const TYPE_OPTIONS   = ["All", "Crack", "Pothole"];
@@ -284,9 +287,6 @@ export default function AdminAllReports() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [page,         setPage]         = useState(1);
 
-  const [reports,     setReports]     = useState([]);
-  const [total,       setTotal]       = useState(0);
-  const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState(null);
   const barangays = ["All", ...MALABON_BARANGAYS];
 
@@ -297,7 +297,7 @@ export default function AdminAllReports() {
   const [bulkDeclineReason,  setBulkDeclineReason]  = useState("");
   const [bulkDeleteConfirm,  setBulkDeleteConfirm]  = useState(false);
   const [selectedReport, setSelectedReport] = useState(null);
-  const [showFilters,    setShowFilters]    = useState(true);
+  const [showFilters,    setShowFilters]    = useState(false);
   const [toast,          setToast]          = useState(null);
   const [statsData,      setStatsData]      = useState({ critical: 0, pending: 0, resolved: 0 });
   const [exportAllLoading, setExportAllLoading] = useState(false);
@@ -325,9 +325,15 @@ export default function AdminAllReports() {
     sort_by: sort.field, sort_dir: sort.dir,
   }), [filters, criticalOnly, dSearch, sort, pastSla, lowConfidence]);
 
+  const version = useCacheRevision("reports");
+  const initial = peek(getReportsUrl({ ...criteria, page, page_size: PAGE_SIZE }))?.data;
+  const [reports,     setReports]     = useState(initial?.results ?? []);
+  const [total,       setTotal]       = useState(initial?.total ?? 0);
+  const [loading,     setLoading]     = useState(!initial);
+
   const fetchReports = useCallback(async () => {
     const request = ++listRequest.current;
-    setLoading(true);
+    setLoading(!peek(getReportsUrl({ ...criteria, page, page_size: PAGE_SIZE })));
     setError(null);
     const res = await getReports({ ...criteria, page, page_size: PAGE_SIZE });
     if (request !== listRequest.current) return;
@@ -352,7 +358,7 @@ export default function AdminAllReports() {
     return () => { relevant = false; };
   }, [linkedReportId, linkedComment, linkedNotificationId]);
 
-  useEffect(() => { setSelectedIds(new Set()); fetchReports(); }, [fetchReports]);
+  useEffect(() => { setSelectedIds(new Set()); fetchReports(); }, [fetchReports, version]);
 
   // ── Global summary stats (from analytics endpoints, not the current page) ──
   const fetchStats = useCallback(async () => {
@@ -366,7 +372,7 @@ export default function AdminAllReports() {
     }
   }, []);
 
-  useEffect(() => { fetchStats(); }, [fetchStats]);
+  useEffect(() => { fetchStats(); }, [fetchStats, version]);
 
   // ── Export All: fetches every page of the active server-side filters ──────
   const exportAll = useCallback(async () => {
@@ -540,6 +546,7 @@ export default function AdminAllReports() {
         <div className="aar-topbar">
           <div className="aar-title-group">
             <h1 className="aar-title">Reports Database</h1>
+          <RefreshButton />
             <span className="aar-count-badge">{total.toLocaleString()}</span>
           </div>
 
@@ -1197,11 +1204,8 @@ function ReportModal({ report: initial, initialTab, onClose, onStatusChange, onR
   }, [completionId]);
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    fetch(`${BASE_URL}/api/v1/reports/${r.id}/comments`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
+    getComments(r.id)
+      .then(res => res.data)
       .then((data) => setComments(Array.isArray(data) ? data : []))
       .catch(() => {});
   }, [r.id]);

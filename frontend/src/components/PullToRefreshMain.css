@@ -1,0 +1,21 @@
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  html:has(.user-main-content, .admin-main-content, .contractor-main-content),
+  :is(.user-main-content, .admin-main-content, .contractor-main-content) {
+    overscroll-behavior-y: contain;
+  }
+
+}
+
+.pull-refresh-hint {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-header);
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 2rem;
+  background: var(--card);
+  color: var(--text);
+  pointer-events: none;
+}

@@ -45,3 +45,13 @@ export function SkeletonCard({ lines = 3 }) {
     </div>
   );
 }
+
+export function LoadingSkeleton({ label, columns }) {
+  return (
+    <div className="sk-table-wrap" role="status" aria-label={label}>
+      {columns ? Array.from({ length: 4 }, (_, i) => (
+        <SkeletonTableRow key={i} cols={Array(columns).fill(1)} />
+      )) : <SkeletonCard />}
+    </div>
+  );
+}

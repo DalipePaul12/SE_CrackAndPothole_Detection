@@ -1,3 +1,6 @@
+import { LoadingSkeleton } from "./SkeletonRow";
+import { useRequest } from "../hooks/useRequest";
+import { Link } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { resolveMediaUrl } from "../utils/mediaUrl";
@@ -6,41 +9,31 @@ import "./RepairTracking.css";
 const root = "/repair-tracking";
 
 function useTracking(url, expectsList = false) {
-  const [version, refresh] = React.useReducer(n => n + 1, 0);
-  const [data, setData] = useState(null);
+  const { data, error: loadError, refetch: refresh } = useRequest(url);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => {
-    let active = true;
-    setError("");
-    api.get(url).then(res => {
-      if (!active) return;
-      if (res.success && (!expectsList || Array.isArray(res.data))) setData(res.data);
-      else setError(String(res.error || "Could not load repairs. Please try again."));
-    });
-    return () => { active = false; };
-  }, [url, version, expectsList]);
   async function save(request, confirmation) {
     if (busy) return;
+    setError("");
     setBusy(true);
     setMessage("");
     try {
       const res = await request();
       if (!res.success) throw Error(typeof res.error === "string" ? res.error : "Could not save. Please retry.");
       setMessage(confirmation || "");
-      refresh();
       return true;
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return { data, error, message, save, busy, refresh };
+  const invalid = expectsList && data != null && !Array.isArray(data);
+  return { data: invalid ? null : data ?? null, error: error || loadError || (invalid && "Could not load repairs."), message, save, busy, refresh };
 }
 
 export function RepairFeedback({ view }) {
   if (view.error) return <div className="repair-error"><p role="alert">{view.error}</p><button type="button" onClick={view.refresh}>Retry</button></div>;
   if (view.message) return <p role="status">{view.message}</p>;
-  return view.data === null ? <p role="status">Loading repairs…</p> : null;
+  return view.data === null ? <LoadingSkeleton label="Loading repairs" /> : null;
 }
 
 function Photos({ urls, label }) {
@@ -95,7 +88,7 @@ export function AdminRepairTracking({ report }) {
   const pending = view.data?.inspections.find(i => !i.result);
   return <section className="repair-tracking vmr-card vmr-card--full"><h3>Repair tracking</h3><RepairFeedback view={view}/>
     {view.data && <>
-      {view.data.source_report && <p>Inspection follow-up for <a href={`/adminpanel/managereports?report=${view.data.source_report}`}>report #{view.data.source_report}</a></p>}
+      {view.data.source_report && <p>Inspection follow-up for <Link to={`/adminpanel/managereports?report=${view.data.source_report}`}>report #{view.data.source_report}</Link></p>}
       {view.data.has_project && ["pending","verified","assigned","in_progress"].includes(report.status) &&
         <form onSubmit={e => { e.preventDefault(); const day = e.currentTarget.elements.day.value;
           view.save(() => api.put(path + "/schedule", {scheduled_date: day || null}), day ? "Repair schedule saved." : "Repair schedule cleared."); }}>
@@ -107,7 +100,7 @@ export function AdminRepairTracking({ report }) {
         <button disabled={view.busy}>{pending ? "Reschedule inspection" : "Schedule inspection"}</button></form>}
       {view.data.inspections.map(v => <article key={v.id}><strong>Inspection · {v.visit_date}</strong>
         {v.result ? <><p>{v.result === "passed" ? "Passed" : "Needs more work"} · {v.notes}</p>
-          {v.followup_id && <p><a href={`/adminpanel/managereports?report=${v.followup_id}`}>Follow-up report #{v.followup_id}</a></p>}<Photos urls={v.photos} label="Inspection photo"/></> :
+          {v.followup_id && <p><Link to={`/adminpanel/managereports?report=${v.followup_id}`}>Follow-up report #{v.followup_id}</Link></p>}<Photos urls={v.photos} label="Inspection photo"/></> :
           <form onSubmit={e => {e.preventDefault(); const body = new FormData(e.currentTarget);
             if (!body.get("photos")?.size) body.delete("photos");
             view.save(() => api.upload(path + "/inspections/" + v.id + "/result", body), "Inspection saved.");}}>

@@ -1873,3 +1873,20 @@ body.dark .modal-title {
 .arm-review-state p { margin: 0; }
 @media (max-width: 768px) { .arm-modal-media { --evidence-media-height: 220px; } }
 .arm-modal-media:has(> .report-evidence) { display: block; min-height: 0; padding: clamp(8px, 3vw, 14px); }
+
+.allreports-container { padding: clamp(8px, 1.4vw, 20px); }
+.allreports-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.allreports-filters .allreports-header,
+.allreports-filters .filter-drawer { grid-column: 1 / -1; margin: 0; }
+.allreports-filters .allreports-search-row,
+.allreports-filters .filter-toggle-btn { margin: 0; }
+.allreports-search-row .allreports-search-wrap { min-width: 0; max-width: none; }
+.allreports-filters .filter-toggle-btn { gap: 6px; }
+.allreports-filters .filter-drawer:not(.open) { display: none; }

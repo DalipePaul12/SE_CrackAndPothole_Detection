@@ -1,3 +1,7 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { getReportsUrl } from "../../api/reports";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
@@ -18,7 +22,7 @@ import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import {
-  ScanSearch, RefreshCw, Layers, X, Check, AlertTriangle, Wrench, Clock,
+  ScanSearch, Layers, X, Check, AlertTriangle, Wrench, Clock,
   Download, MapPin, User, Calendar, Cpu, Square, ZoomIn, Upload, CircleDot,
   ChevronRight, ChevronLeft, Flame, Map, BarChart2, SlidersHorizontal, ChevronDown,
   Search, Navigation, ImageOff, Eye, CheckCircle2, Circle as CircleIcon,
@@ -51,7 +55,6 @@ L.Icon.Default.mergeOptions({
 
 const MAP_CENTER_FALLBACK = [14.6607, 120.9612];
 const MAP_ZOOM_FALLBACK   = 14;
-const REFRESH_INTERVAL = 30_000;
 const MAX_FILE_MB      = 5;
 
 const SEVERITY_CONFIG = {
@@ -646,8 +649,6 @@ function AdminMapView() {
     });
   }, []);
 
-  const [allReports,  setAllReports ] = useState([]);
-  const [loading,     setLoading    ] = useState(true);
   const [error,       setError      ] = useState(null);
   const [refreshing,  setRefreshing ] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(null);
@@ -681,7 +682,6 @@ function AdminMapView() {
   const [showBoundsPanel, setShowBoundsPanel] = useState(false);
 
   const [mapBounds,      setMapBounds     ] = useState(null);
-  const [totalCount,     setTotalCount    ] = useState(0);
   const [fetchingMore,   setFetchingMore  ] = useState(false);
   const [confirmPending, setConfirmPending] = useState(null); // { id, newStatus }
   const loadingStateRef = useRef({ loadedPages: 0, totalCount: 0 });
@@ -691,8 +691,14 @@ function AdminMapView() {
   useClickOutside(layerDropRef, () => setLayerPanelOpen(false));
   useClickOutside(filterRef,    () => setFiltersOpen(false));
 
+  const version = useCacheRevision("reports");
+  const initial = peek(getReportsUrl({ page_size: 100, page: 1 }))?.data;
+  const [allReports,  setAllReports ] = useState(initial?.results?.filter(getReportPin) ?? []);
+  const [totalCount,     setTotalCount    ] = useState(initial?.total ?? 0);
+  const [loading,     setLoading    ] = useState(!initial);
+
   const loadReports = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh) setRefreshing(true); else setLoading(!peek(getReportsUrl({ page_size: 100, page: 1 })));
     const res = await getReports({ page_size: 100, page: 1 });
     if (res.success) {
       const data  = res.data?.results ?? [];
@@ -725,7 +731,7 @@ function AdminMapView() {
     setFetchingMore(false);
   }, []);
 
-  useEffect(() => { loadReports(); }, [loadReports]);
+  useEffect(() => { loadReports(); }, [loadReports, version]);
 
   // If navigated here with a focusReport in location.state, fly to it on mount
   useEffect(() => {
@@ -733,10 +739,6 @@ function AdminMapView() {
     const pin = getReportPin({ latitude: focus?.lat, longitude: focus?.lng });
     if (pin) setFlyTo(pin);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const id = setInterval(() => loadReports(true), REFRESH_INTERVAL);
-    return () => clearInterval(id);
-  }, [loadReports]);
 
   useEffect(() => {
     if (lightboxItems.length === 0) return;
@@ -978,12 +980,6 @@ function AdminMapView() {
                   )}
                 </span>
 
-                <button
-                  className={`amv-ctrl-btn${refreshing ? " amv-ctrl-btn--spin" : ""}`}
-                  onClick={() => loadReports(true)} title="Refresh"
-                >
-                  <RefreshCw size={14} />
-                </button>
 
                 <button className="amv-ctrl-btn" onClick={() => exportCSV(filteredReports)} title="Export CSV">
                   <Download size={14} />
@@ -1082,8 +1078,7 @@ function AdminMapView() {
             <div className={`amv-map-wrap${panelOpen ? " amv-map-wrap--panel" : ""}${drawMode ? " amv-draw-cursor" : ""}`}>
               {loading ? (
                 <div className="amv-state-view">
-                  <div className="amv-spinner" />
-                  <p>Loading map data…</p>
+                  <LoadingSkeleton label="Loading map data" />
                 </div>
               ) : (
                 <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: "100%", width: "100%" }} zoomControl={false}>

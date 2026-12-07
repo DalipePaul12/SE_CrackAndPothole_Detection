@@ -1,0 +1,44 @@
+button.refresh-btn {
+  display: inline-flex;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  align-self: center;
+  justify-self: end;
+  vertical-align: middle;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 100px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--transition-fast);
+}
+
+button.refresh-btn:hover {
+  background: var(--primary-subtle);
+  border-color: var(--primary);
+}
+
+button.refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button.refresh-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  button.refresh-btn {
+    display: none;
+  }
+}

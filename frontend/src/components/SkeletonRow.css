@@ -82,3 +82,27 @@
 .sk-line {
   height: 11px;
 }
+
+.sk-table-wrap[role="status"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mv-state-view .sk-card, .amv-state-view .sk-card {
+  flex-direction: column;
+}
+
+.mv-state-view .sk-thumb, .amv-state-view .sk-thumb {
+  width: 100%;
+  height: clamp(10rem, 35vh, 28rem);
+}
+
+.mv-state-view .sk-card-body, .amv-state-view .sk-card-body {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-table-wrap[role="status"] *, .location-skeleton {
+    animation: none;
+  }
+}

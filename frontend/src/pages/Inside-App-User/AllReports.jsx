@@ -1,3 +1,4 @@
+import RefreshButton from "../../components/RefreshButton";
 import ReportEvidence, { hasSubmissionEvidence, ReportDamageBadges, submissionMedia } from "../../components/ReportEvidence";
 import ReportDialog from "../../components/ReportDialog";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -691,6 +692,7 @@ function AllReports() {
         <div className="allreports-header">
           <Database size={18} style={{ color: "var(--primary)", flexShrink: 0 }} />
           <h2>All Reports</h2>
+          <RefreshButton />
           <span className="report-count">{total} total</span>
         </div>
         <div className="allreports-search-row">

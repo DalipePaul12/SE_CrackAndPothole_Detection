@@ -1,3 +1,6 @@
+import DashboardGreeting from "../../components/DashboardGreeting";
+import { invalidate, peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
 import { createElement, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminCommandCenter.css";
@@ -13,7 +16,7 @@ import {
   LayoutDashboard, CheckCircle2, AlertCircle, AlertTriangle,
   Clock, Settings2, Map, ClipboardList, Zap, SlidersHorizontal,
   Flame, BarChart2, MapPin, Timer, PieChartIcon, TrendingUp, TrendingDown,
-  BrainCircuit, Radio, FolderOpen, RefreshCw, Users,
+  BrainCircuit, Radio, FolderOpen, Users,
 } from "lucide-react";
 
 import { getReports } from "../../api/reports";
@@ -88,13 +91,13 @@ export default function AdminCommandCenter() {
     error: analyticsError,
   } = useAnalytics({ role: "admin" });
 
-  const [sla,             setSla]             = useState(null);
-  const [aiInsights,      setAiInsights]      = useState(null);
-  const [recentReports,   setRecentReports]   = useState([]);
-  const [activityFeed,    setActivityFeed]    = useState([]);
-  const [priorityFlags,   setPriorityFlags]   = useState(null);
-  const [contractorPerf,  setContractorPerf]  = useState([]);
-  const [loadingExtra,    setLoadingExtra]    = useState(true);
+  const [sla,             setSla]             = useState(peek("/analytics/sla-stats")?.data ?? null);
+  const [aiInsights,      setAiInsights]      = useState(peek("/analytics/ai-insights")?.data ?? null);
+  const [recentReports,   setRecentReports]   = useState(peek("/analytics/recent-reports?limit=8")?.data ?? []);
+  const [activityFeed,    setActivityFeed]    = useState(peek("/analytics/activity-feed?limit=8")?.data ?? []);
+  const [priorityFlags,   setPriorityFlags]   = useState(peek("/analytics/priority-flags")?.data ?? null);
+  const [contractorPerf,  setContractorPerf]  = useState(peek("/analytics/contractor-performance")?.data ?? []);
+  const [loadingExtra,    setLoadingExtra]    = useState(!peek("/analytics/sla-stats"));
   const [errors,          setErrors]          = useState({});
 
   const [filterBarangay, setFilterBarangay] = useState("All");
@@ -116,7 +119,7 @@ export default function AdminCommandCenter() {
   const btLoading = Boolean(btBarangay && barangayTrend?.key !== btKey);
   const btData = btLoading ? [] : (barangayTrend?.data ?? []);
 
-  const [refreshVersion, setRefreshVersion] = useState(0);
+  const refreshVersion = useCacheRevision("analytics");
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -148,8 +151,7 @@ export default function AdminCommandCenter() {
   }, [refreshVersion]);
 
   function refreshDashboard() {
-    setLoadingExtra(true);
-    setRefreshVersion(version => version + 1);
+    invalidate("analytics", "reports");
   }
 
   // Fetch trend data whenever barangay or window changes.
@@ -173,7 +175,7 @@ export default function AdminCommandCenter() {
       }
     });
     return () => { cancelled = true; };
-  }, [btBarangay, btDays, btKey]);
+  }, [btBarangay, btDays, btKey, refreshVersion]);
 
   const loadingMain = loadingAnalytics || loadingExtra;
 
@@ -205,7 +207,7 @@ export default function AdminCommandCenter() {
       if (!cancelled) setShortTrend({ range: trendRange, rows });
     });
     return () => { cancelled = true; };
-  }, [trendRange]);
+  }, [trendRange, refreshVersion]);
 
   const trendLoading = trendRange !== "Monthly" && shortTrend?.range !== trendRange;
   const trendData = trendRange === "Monthly" ? monthlyData.slice(-6) : (shortTrend?.range === trendRange ? shortTrend.rows : []);
@@ -250,6 +252,7 @@ export default function AdminCommandCenter() {
 
   return (
     <div className="command-root">
+      <DashboardGreeting role="Admin" />
 
       {(analyticsError || Object.keys(errors).length > 0) && (
         <div className="command-error-banner" role="alert">
@@ -267,11 +270,6 @@ export default function AdminCommandCenter() {
           <p className="command-topbar-sub">
             <span className="command-clock-dot" />
             Live · {clock}
-            <span className="command-sep">·</span>
-            <button className="command-refresh-btn" onClick={refreshDashboard}>
-              <RefreshCw size={11} style={{ marginRight: 3, verticalAlign: "middle" }} />
-              Sync now
-            </button>
           </p>
         </div>
         <div className="command-quick-actions">

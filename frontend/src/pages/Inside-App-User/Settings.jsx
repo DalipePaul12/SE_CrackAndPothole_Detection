@@ -8,7 +8,7 @@ import ConfirmChangesModal from "../PopUps/ConfirmChangesModal.jsx";
 import { useUser } from "../../hooks/useUser";
 import { useTheme } from "../Contexts/ThemeContext";
 import { useAuthContext } from "../Contexts/AuthContext.jsx";
-import { deleteMyAccount } from "../../api/users";
+import { changeMyEmail, deleteMyAccount } from "../../api/users";
 import {
   Bell,
   Shield,
@@ -62,8 +62,62 @@ function SettingRow({ icon, title, desc, children, danger }) {
   );
 }
 
+function SignInEmail({ email, showToast }) {
+  const [editing, setEditing] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function close() {
+    setEditing(false);
+    setSent(false);
+    setError("");
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError("");
+    try {
+      const result = await changeMyEmail(values);
+      if (!result.success) {
+        setError(result.error || "Unable to update email.");
+        return;
+      }
+      showToast(result.data.message, "success");
+      if (sent) close();
+      else setSent(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <SettingRow icon={<UserCog size={18} />} title="Sign-in email" desc={email}>
+      {!editing && <button className="st-btn st-btn--small st-btn--outline" onClick={() => setEditing(true)}>Change email</button>}
+    </SettingRow>
+    {editing && <form className="st-password-block" onSubmit={submit}>
+      <div className="st-field"><label htmlFor="new-email">New email</label>
+        <div className="st-input-wrap"><input id="new-email" name="email" type="email" autoComplete="email" readOnly={sent} required /></div>
+      </div>
+      <div className="st-field"><label htmlFor="email-password">Current password</label>
+        <div className="st-input-wrap"><input id="email-password" name="current_password" type="password" autoComplete="current-password" required /></div>
+      </div>
+      {sent && <div className="st-field"><label htmlFor="email-code">Code sent to your new email</label>
+        <div className="st-input-wrap"><input id="email-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></div>
+      </div>}
+      {error && <p role="alert">{error}</p>}
+      <div className="st-password-block__actions">
+        <button className="st-btn st-btn--outline" type="button" onClick={close} disabled={busy}>Cancel</button>
+        <button className="st-btn st-btn--primary" disabled={busy}>{sent ? "Verify and save" : "Send verification code"}</button>
+      </div>
+    </form>}
+  </>;
+}
+
 function Settings() {
-  const { updatePassword } = useUser();
+  const { profile, updatePassword } = useUser();
   const { theme, setTheme } = useTheme();
   const { logout } = useAuthContext();
   const navigate = useNavigate();
@@ -127,7 +181,10 @@ function Settings() {
     setPwError("");
     setPwLoading(true);
     try {
-      await updatePassword(pwData.current, pwData.new);
+      if (!(await updatePassword(pwData.current, pwData.new))) {
+        showToast("Password update failed. Check your current password and try again.", "error");
+        return;
+      }
       showToast("Password updated successfully!", "success");
       setPwData({ current: "", new: "", confirm: "" });
     } catch (err) {
@@ -354,6 +411,9 @@ function Settings() {
           </div>
 
           <div className="st-card__body">
+            {profile?.email && (
+              <SignInEmail email={profile.email} showToast={showToast} />
+            )}
             <SettingRow
               icon={<LogOut size={18} />}
               title="Log Out"
