@@ -1,3 +1,5 @@
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
 import Toast from "../../components/Toast";
 import StatCard from "../../components/StatCard";
 
@@ -34,12 +36,14 @@ function InfoRow({ icon: Icon, label, value }) {
 }
 
 export default function ContractorProfile() {
-  const [profile,  setProfile]  = useState(null);
-  const [loading,  setLoading]  = useState(true);
+  const version = useCacheRevision("users");
+  const cached = peek("/users/me")?.data;
+  const [profile,  setProfile]  = useState(cached ?? null);
+  const [loading,  setLoading]  = useState(!cached);
   const [error,    setError]    = useState(null);
 
   // Optimistic toggle state — initialised once profile loads
-  const [available, setAvailable] = useState(true);
+  const [available, setAvailable] = useState(cached?.is_available !== false);
   const [toggling,  setToggling]  = useState(false);
   const [toastMsg,  setToastMsg]  = useState(null);
 
@@ -52,7 +56,7 @@ export default function ContractorProfile() {
 
   // ── Load profile ───────────────────────────────────────────────────────────
   const loadProfile = useCallback(async () => {
-    setLoading(true);
+    setLoading(!peek("/users/me"));
     setError(null);
     const res = await getMyProfile();
     setLoading(false);
@@ -65,7 +69,7 @@ export default function ContractorProfile() {
     }
   }, []);
 
-  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useEffect(() => { loadProfile(); }, [loadProfile, version]);
 
   // ── Show a transient toast ─────────────────────────────────────────────────
   const showToast = useCallback((message, type) => {

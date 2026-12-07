@@ -1,3 +1,5 @@
+import "../../components/SkeletonRow.css";
+import RefreshButton from "../../components/RefreshButton";
 import Toast from "../../components/Toast";
 import { reportDraft } from "../../utils/reportDraft";
 import { api as trackingApi } from "../../api/client";
@@ -27,7 +29,7 @@ import React, {
 import ReactDOM from "react-dom";
 import "./CreateReport.css";
 import {
-  FaCamera, FaVideo, FaMapMarkerAlt, FaRegTrashAlt,
+  FaCamera, FaVideo, FaRegTrashAlt,
   FaTimes, FaExclamationCircle, FaCheckCircle,
   FaSpinner, FaExclamationTriangle, FaRedo, FaStop,
   FaFilm, FaShieldAlt, FaBolt, FaLayerGroup,
@@ -1643,19 +1645,6 @@ setCameraActive(true);
     setActiveTab(id);
   };
 
-  async function savePhotoDraft() {
-    if (savedDraft && submissionId.current !== savedDraft.submissionId &&
-        !window.confirm("Replace the saved photo draft on this device?")) return;
-    submissionId.current ??= crypto.randomUUID();
-    const draft = { owner: userId, submissionId: submissionId.current, coords, locationSource, city, barangay,
-      barangayVerified, streetName, additionalInfo, photos: photos.map(({file, uploadId, source, analysis}) => ({file, uploadId, source, analysis})) };
-    try {
-      await reportDraft(userId, "put", draft);
-      setSavedDraft(draft);
-      setDraftMessage("Draft saved on this device.");
-    } catch { setDraftMessage("Could not save. Check available device storage and retry."); }
-  }
-
   function resumeDraft() {
     if (savedDraft?.owner !== userId) return;
     const restored = savedDraft.photos.map(entry => {
@@ -1708,8 +1697,7 @@ setCameraActive(true);
           <FaTimes />
         </button>
 
-        {activeTab === "photo" && <div className="draft-actions" aria-label="Draft actions">
-          <button type="button" disabled={!userId || isSubmitting} onClick={savePhotoDraft}>Save draft</button>
+        {activeTab === "photo" && ((savedDraft && savedDraft.owner === userId) || draftMessage) && <div className="draft-actions" aria-label="Draft actions">
           {savedDraft && savedDraft.owner === userId && <>
             <button type="button" disabled={isSubmitting} onClick={resumeDraft}>Resume draft</button>
             <button type="button" disabled={isSubmitting} onClick={() => {
@@ -2108,12 +2096,6 @@ setCameraActive(true);
           <div className="snap-location-block">
             <div className="snap-location-header">
               <label>LOCATION &amp; BARANGAY</label>
-              <button className="btn-refresh-loc" onClick={() => fetchLocation(true)}
-                disabled={locationLoading} aria-label="Refresh location">
-                {locationLoading
-                  ? <FaSpinner className="spin-icon" aria-hidden="true" />
-                  : <FaRedo aria-hidden="true" />}
-              </button>
             </div>
             <div className="location-coordinate-chip">
               <div className="loc-pin-icon"><MdOutlineLocationOn /></div>
@@ -2122,12 +2104,10 @@ setCameraActive(true);
                 <div className="loc-coordinate-value">
                   {coords
                     ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
-                    : locationLoading ? "Acquiring satellite lock…" : "—"}
+                    : locationLoading ? <span className="sk-line location-skeleton" role="status" aria-label="Acquiring location" /> : "—"}
                 </div>
               </div>
-              <div className={`loc-status ${coords ? "locked" : "searching"}`}>
-                {coords ? <FaMapMarkerAlt /> : <FaSpinner className="spin-icon" />}
-              </div>
+              <RefreshButton iconOnly label="Refresh GPS coordinates" onClick={() => fetchLocation(true)} disabled={locationLoading} />
             </div>
             {locationSource === "exif" && (
               <div className="exif-location-banner" role="status" style={{

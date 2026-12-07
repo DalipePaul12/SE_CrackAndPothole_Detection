@@ -1,3 +1,8 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { usersUrl } from "../../api/users";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -213,10 +218,12 @@ export default function AdminUserManagement() {
   const { toast, showToast, setToast } = useToast();
 
   // ── List state
-  const [users, setUsers]       = useState([]);
-  const [total, setTotal]       = useState(0);
+  const version = useCacheRevision("users");
+  const initial = peek(usersUrl({ page: 1, page_size: PAGE_SIZE }))?.data;
+  const [users, setUsers]       = useState(initial?.results ?? []);
+  const [total, setTotal]       = useState(initial?.total ?? 0);
   const [page, setPage]         = useState(1);
-  const [loading, setLoading]   = useState(false);
+  const [loading, setLoading]   = useState(!initial);
 
   // ── Filter state
   const [search, setSearch]     = useState("");
@@ -236,7 +243,6 @@ export default function AdminUserManagement() {
   // ── Fetch ─────────────────────────────────────────────────────────────────
 
   const fetchUsers = useCallback(async (opts = {}) => {
-    setLoading(true);
     const params = {
       page:      opts.page      ?? page,
       page_size: PAGE_SIZE,
@@ -244,6 +250,7 @@ export default function AdminUserManagement() {
       role:      opts.role      !== undefined ? opts.role      : (roleFilter   !== "All" ? roleFilter   : undefined),
       is_active: opts.is_active !== undefined ? opts.is_active : (statusFilter !== "All" ? statusFilter : undefined),
     };
+    setLoading(!peek(usersUrl(params)));
     const res = await listAllUsers(params);
     setLoading(false);
     if (res.success) {
@@ -255,7 +262,7 @@ export default function AdminUserManagement() {
   }, [page, search, roleFilter, statusFilter]); // eslint-disable-line
 
   // Initial load + whenever page changes
-  useEffect(() => { fetchUsers(); }, [page]); // eslint-disable-line
+  useEffect(() => { fetchUsers(); }, [page, version]); // eslint-disable-line
 
   // Debounced search
   const handleSearch = (val) => {
@@ -349,6 +356,7 @@ export default function AdminUserManagement() {
             <Users size={22} strokeWidth={2} />
             User Management
           </h1>
+          <RefreshButton />
           <span className="aum-count">{total.toLocaleString()} user{total !== 1 ? "s" : ""}</span>
         </div>
       </div>
@@ -416,11 +424,7 @@ export default function AdminUserManagement() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan="7" className="aum-empty">
-                  <Loader2 size={24} className="aum-spin" />
-                </td>
-              </tr>
+              <tr><td colSpan={7}><LoadingSkeleton label="Loading users" columns={7} /></td></tr>
             ) : users.length === 0 ? (
               <tr>
                 <td colSpan="7" className="aum-empty">

@@ -66,6 +66,12 @@ class UserUpdate(AppBaseModel):
     street: Optional[str] = Field(None, max_length=200)
 
 
+class EmailChangeRequest(AppBaseModel):
+    email: EmailStr
+    current_password: str
+    code: Optional[str] = Field(None, pattern=r"^[0-9]{6}$")
+
+
 class PasswordChangeRequest(AppBaseModel):
     current_password: str
     new_password: str

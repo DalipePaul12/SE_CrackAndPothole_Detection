@@ -1,3 +1,4 @@
+import PullToRefreshMain from "./PullToRefreshMain";
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
@@ -76,7 +77,7 @@ return (
         isSidebarOpen={isSidebarOpen}
       />
 
-      <main className={`user-main-content ${isCollapsed ? 'collapsed' : ''}`}>
+      <PullToRefreshMain className={`user-main-content ${isCollapsed ? 'collapsed' : ''}`}>
         {confirmationItems.length > 0 && (
           <section className="nearby-queue nearby-queue-item" aria-label="Queued reports needing confirmation">
             <strong>Queued reports · Needs confirmation ({confirmationItems.length})</strong>
@@ -86,7 +87,7 @@ return (
           </section>
         )}
         <Outlet />
-      </main>
+      </PullToRefreshMain>
       {queuedReviewOpen && <CreateReport reviewQueued onClose={() => setQueuedReviewOpen(false)} />}
 
       {isSidebarOpen && <div className="sidebar-backdrop" onClick={closeSidebar} />}

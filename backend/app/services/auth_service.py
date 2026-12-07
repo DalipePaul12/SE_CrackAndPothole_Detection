@@ -261,6 +261,7 @@ async def verify_otp(
     email: str,
     code: str,
     purpose: OTPPurpose,
+    *, commit: bool = True,
 ) -> bool:
     result = await db.execute(
         select(OTP).where(
@@ -289,6 +290,7 @@ async def verify_otp(
         raise ValueError(f"Incorrect OTP ({remaining} left)")
 
     db_otp.is_used = True
-    await db.commit()
+    if commit:
+        await db.commit()
 
     return True

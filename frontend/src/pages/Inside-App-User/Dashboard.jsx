@@ -1,5 +1,8 @@
-import { ResidentRepairs } from "../../components/RepairTracking";
-import React, { useState, useCallback, useMemo } from "react";
+import DashboardGreeting from "../../components/DashboardGreeting";
+import { submissionSummary } from "../../api/submissionMonths";
+import { getMyReports } from "../../api/reports";
+import MonthlyCurve from "../../components/MonthlyCurve";
+import React, { useState, useEffect, useMemo } from "react";
 import "./Dashboard.css";
 import { SeverityInline } from "../../components/SeverityBadge.jsx";
 import ReportProgressTracker from "../../components/ReportProgressTracker.jsx";
@@ -20,7 +23,8 @@ import {
   ResponsiveContainer, BarChart, Bar,
   AreaChart, Area,
 } from "recharts";
-import { useAnalytics, invalidateAnalyticsCache } from "../../hooks/useAnalytics";
+import { invalidate } from "../../api/requestCache";
+import { useAnalytics } from "../../hooks/useAnalytics";
 import { useReports } from "../../hooks/useReports";
 import { useNavigate } from "react-router-dom";
 import { useAuthContext } from "../Contexts/AuthContext.jsx";
@@ -124,14 +128,14 @@ function KPICard({ title, value, icon, colorClass, trend, sparkData, loading, on
     >
       <h3>{title}{icon}</h3>
       <div className="kpi-body">
-        <p>{value}</p>
-        <div className="kpi-right">
+        <p>{value ?? "Unavailable"}</p>
+        {trend != null && <div className="kpi-right">
           <div className={`kpi-trend ${isPositive ? "up" : "down"}`}>
             {isPositive ? <TbTrendingUp /> : <TbTrendingDown />}
             <span>{Math.abs(trend)}%</span>
           </div>
           <SparklineChart data={sparkData} color={isPositive ? "#2ba81d" : "#ef4444"} />
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -305,13 +309,28 @@ function ColoredBarChart({ data, dataKey = "count", xKey = "status" }) {
 }
 
 function CitizenDashboard() {
-  const { reports, loading, total } = useReports({ mine: true });
+  const { reports, loading, total: reportTotal, error: reportsError, refetch } = useReports({ mine: true });
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (loading || reportsError) return;
+    let active = true;
+    submissionSummary(reports, reportTotal, getMyReports).then(
+      stats => { if (active) setResult({ reports, attempt, stats }); },
+      () => { if (active) setResult({ reports, attempt, error: true }); },
+    );
+    return () => { active = false; };
+  }, [reports, reportTotal, loading, reportsError, attempt]);
+  const current = result?.reports === reports && result.attempt === attempt ? result : null;
+  const error = reportsError || current?.error;
+  const stats = current?.stats;
+  const statsLoading = !error && !stats;
+  function retrySummary() {
+    setAttempt(n => n + 1);
+    refetch();
+  }
   const navigate = useNavigate();
-
-  const pending = reports.filter(r => r.status?.toLowerCase() === "pending").length;
-  const verified = reports.filter(r => r.status?.toLowerCase() === "verified").length;
-  const inProgress = reports.filter(r => r.status?.toLowerCase() === "in_progress").length;
-  const resolved = reports.filter(r => r.status?.toLowerCase() === "resolved").length;
+  const { total, pending, in_progress: inProgress, resolved } = stats ?? {};
 
   const crackCount = reports.filter(r => r.ai_damage_type?.toLowerCase() === "crack").length;
   const potholeCount = reports.filter(r => r.ai_damage_type?.toLowerCase() === "pothole").length;
@@ -320,31 +339,26 @@ function CitizenDashboard() {
     ...(potholeCount > 0 ? [{ name: "Pothole", value: potholeCount }] : []),
   ];
 
-  const sparkData = [0, Math.floor(total * 0.3), Math.floor(total * 0.5), resolved, total];
-
-  const statusBarData = useMemo(() => [
-    { status: "Pending", count: pending },
-    { status: "Verified", count: verified },
-    { status: "In Progress", count: inProgress },
-    { status: "Resolved", count: resolved },
-  ], [pending, verified, inProgress, resolved]);
+  const statusBarData = ["pending", "verified", "assigned", "in_progress", "completed", "resolved", "declined", "rejected", "cancelled"]
+    .map(key => ({ status: key.replace("_", " ").replace(/\b\w/g, c => c.toUpperCase()), count: stats?.[key] }))
+    .filter(entry => entry.count > 0);
 
   return (
     <div className="dashboard-container citizen-dashboard">
-      <PredictiveAlert data={total} prevData={Math.max(0, total - 2)} />
+      <DashboardGreeting role="Citizen" />
+      {error && <p role="alert">Could not load your report summary. <button onClick={retrySummary}>Retry</button></p>}
 
       <div className="dashboard-summary">
-        <KPICard title="My Reports" value={total} icon={<GiBookCover className="icon" />} colorClass="total" trend={total > 0 ? 12 : 0} sparkData={sparkData} loading={loading} onClick={() => navigate("/dashboard/submissions")} />
-        <KPICard title="Pending" value={pending} icon={<MdOutlinePendingActions className="icon" />} colorClass="pending" trend={pending > 0 ? -5 : 0} sparkData={[2, 3, pending, pending]} loading={loading} onClick={() => navigate("/dashboard/submissions?status=PENDING")} />
-        <KPICard title="In Progress" value={inProgress} icon={<FaExclamationCircle className="icon" />} colorClass="progress" trend={inProgress > 0 ? 8 : 0} sparkData={[0, 1, inProgress, inProgress]} loading={loading} onClick={() => navigate("/dashboard/submissions?status=IN_PROGRESS")} />
-        <KPICard title="Resolved" value={resolved} icon={<IoMdCheckmarkCircleOutline className="icon" />} colorClass="completed" trend={resolved > 0 ? 20 : 0} sparkData={[0, 1, 1, resolved]} loading={loading} onClick={() => navigate("/dashboard/submissions?status=RESOLVED")} />
+        <KPICard title="My Reports" value={total} icon={<GiBookCover className="icon" />} colorClass="total" loading={statsLoading} onClick={() => navigate("/dashboard/submissions")} />
+        <KPICard title="Pending" value={pending} icon={<MdOutlinePendingActions className="icon" />} colorClass="pending" loading={statsLoading} onClick={() => navigate("/dashboard/submissions?status=PENDING")} />
+        <KPICard title="In Progress" value={inProgress} icon={<FaExclamationCircle className="icon" />} colorClass="progress" loading={statsLoading} onClick={() => navigate("/dashboard/submissions?status=IN_PROGRESS")} />
+        <KPICard title="Resolved" value={resolved} icon={<IoMdCheckmarkCircleOutline className="icon" />} colorClass="completed" loading={statsLoading} onClick={() => navigate("/dashboard/submissions?status=RESOLVED")} />
       </div>
 
-      <ResidentRepairs />
       <div className="dashboard-grid">
         <div className="dashboard-panel">
           <h3>My Report Status <IoBarChart className="icon" aria-hidden="true" /></h3>
-          {loading ? <SkeletonPanel /> : total === 0 ? (
+          {error ? <p>Report counts unavailable.</p> : statsLoading ? <SkeletonPanel /> : total === 0 ? (
             <div className="empty-state-wrap">
               <p className="empty-state">No report data available.</p>
             </div>
@@ -413,10 +427,15 @@ function CitizenDashboard() {
           )}
         </div>
 
-        <ContributionPanel total={total} resolved={resolved} loading={loading} />
+        {!error && <ContributionPanel total={total} resolved={resolved} loading={statsLoading} />}
         <ReportProgressTracker reports={reports} loading={loading} />
         <NotificationSummary reports={reports} loading={loading} />
       </div>
+      <section className="dashboard-panel">
+        <h3>My Submissions by Month</h3>
+        {stats ? <MonthlyCurve data={stats.months} name="Reports" />
+          : error ? <p>Submission trend unavailable.</p> : <SkeletonPanel />}
+      </section>
     </div>
   );
 }
@@ -425,10 +444,7 @@ function AdminDashboard() {
   const { summary, damageStats, statusStats, monthlyData, barangayRanking, loading, error } = useAnalytics();
   const [trendRange, setTrendRange] = useState("Monthly");
 
-  const handleRefresh = useCallback(() => {
-    invalidateAnalyticsCache();
-    window.location.reload();
-  }, []);
+  const handleRefresh = () => invalidate("analytics", "reports", "repair-tracking");
 
   const hotspots = barangayRanking.slice(0, 4).map((b) => `${b.barangay} — ${b.count} report${b.count !== 1 ? "s" : ""}`);
 

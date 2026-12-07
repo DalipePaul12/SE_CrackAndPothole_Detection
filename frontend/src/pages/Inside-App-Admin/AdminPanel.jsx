@@ -1,38 +1,27 @@
+import DashboardGreeting from "../../components/DashboardGreeting";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { useAuthContext } from "../../pages/Contexts/AuthContext";
 import { SkeletonTableRow } from "../../components/SkeletonRow";
 import SeverityBadge from "../../components/SeverityBadge";
-import { listAllUsers } from "../../api/users";
-import { listAuditLogs } from "../../api/auditLogs";
-import {
-  getActivityFeed, getAIInsights, getBarangayTrend, getContractorPerformance,
-  getDamageTypeStats, getDashboardSummary, getHotspots, getMonthlyReports,
-  getPriorityFlags, getRecentReports, getSeverityStats, getSLAStats,
-} from "../../api/analytics";
+import { getBarangayTrend } from "../../api/analytics";
+import { api } from "../../api/client";
+import { peek, invalidate } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
 import AdminCommandCenter from "./AdminCommandCenter";
 import "./AdminPanel.css";
 
 const reportPath = "/adminpanel/reports";
 const mapPath = "/adminpanel/map";
-const loaders = {
-  summary: getDashboardSummary,
-  priority: getPriorityFlags,
-  recent: () => getRecentReports(8),
-  activity: () => getActivityFeed(8),
-  hotspots: getHotspots,
-  monthly: getMonthlyReports,
-  damage: getDamageTypeStats,
-  severity: getSeverityStats,
-  sla: getSLAStats,
-  ai: getAIInsights,
-  contractors: getContractorPerformance,
+const endpoints = {
+  summary: "/analytics/dashboard-summary", priority: "/analytics/priority-flags",
+  recent: "/analytics/recent-reports?limit=8", activity: "/analytics/activity-feed?limit=8",
+  hotspots: "/analytics/hotspots", monthly: "/analytics/monthly-reports",
+  damage: "/analytics/damage-type-stats", severity: "/analytics/severity-stats",
+  sla: "/analytics/sla-stats", ai: "/analytics/ai-insights", contractors: "/analytics/contractor-performance",
 };
-const managementLoaders = {
-  users: () => listAllUsers({ page: 1, page_size: 1 }),
-  audit: () => listAuditLogs({ page: 1, page_size: 5 }),
-};
+const management = { users: "/users?page=1&page_size=1", audit: "/audit-logs?page=1&page_size=5" };
 const workloadFields = {
   total_reports: "Total reports", pending: "Pending review", verified: "Verified",
   in_progress: "In progress", resolved: "Resolved", declined: "Declined",
@@ -50,27 +39,29 @@ const date = value => value ? new Intl.DateTimeFormat("en-PH", { dateStyle: "med
 const percent = value => value == null ? null : value + "%";
 
 function useDashboardData(superAdmin) {
-  const [revision, setRevision] = useState(0);
+  const revision = useCacheRevision("analytics");
+  const users = useCacheRevision("users");
+  const audit = useCacheRevision("audit-logs");
   const [results, setResults] = useState({});
 
   useEffect(() => {
     let active = true;
-    const sources = superAdmin ? { ...loaders, ...managementLoaders } : loaders;
-    Object.entries(sources).forEach(async ([key, load]) => {
+    const sources = superAdmin ? { ...endpoints, ...management } : endpoints;
+    Object.entries(sources).forEach(async ([key, url]) => {
       let result;
       try {
-        result = await load();
+        result = await api.get(url);
       } catch {
         result = { success: false };
       }
       if (active) setResults(previous => ({ ...previous, [key]: { ...result, revision } }));
     });
     return () => { active = false; };
-  }, [revision, superAdmin]);
+  }, [revision, users, audit, superAdmin]);
 
   return {
-    read: key => results[key]?.revision === revision ? results[key] : null,
-    refresh: () => setRevision(previous => previous + 1),
+    read: key => peek(endpoints[key] ?? management[key]) ?? results[key],
+    refresh: () => invalidate("analytics", "users", "audit-logs"),
   };
 }
 
@@ -103,6 +94,7 @@ function DataTable({ columns, rows, caption }) {
 }
 
 function BarangayTrend({ barangays }) {
+  const version = useCacheRevision("analytics");
   const [selected, setSelected] = useState("");
   const [days, setDays] = useState(30);
   const [result, setResult] = useState(null);
@@ -115,7 +107,7 @@ function BarangayTrend({ barangays }) {
       if (active) setResult({ ...response, barangay, days });
     });
     return () => { active = false; };
-  }, [barangay, days]);
+  }, [barangay, days, version]);
 
   if (!barangay) return null;
   return <details>
@@ -142,10 +134,10 @@ export function AdminDashboard({ superAdmin = false }) {
   const [severity, setSeverity] = useState("");
 
   return <div className="ap-root">
+      <DashboardGreeting role="Admin" />
     <header className="ap-heading">
       <div><h1>{superAdmin ? "Super Admin dashboard" : "Road repair dashboard"}</h1>
         <p className="ap-muted">Malabon City</p></div>
-      <button type="button" onClick={refresh}>Refresh data</button>
     </header>
 
     {superAdmin && <div className="ap-grid">

@@ -831,8 +831,11 @@ body.dark .sort-select {
    PROFILE SETTINGS
    ============================================================ */
 .profile-settings {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
   background: var(--card);
-  padding: 28px 32px;
+  padding: clamp(16px, 3vw, 24px);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--border);
@@ -857,17 +860,28 @@ body.dark .sort-select {
 /* Avatar */
 .settings-avatar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  margin-bottom: 28px;
+  flex-wrap: wrap;
+  margin: 16px 0;
   gap: 12px;
 }
 
-.avatar-wrapper {
-  position: relative;
-  width: 120px;
-  height: 120px;
+.profile-photo-action {
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
 }
+
+.profile-settings .avatar-wrapper {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.profile-settings .camera-btn { width: 26px; height: 26px; bottom: 0; right: 0; }
 
 .avatar-wrapper img {
   width: 100%;
@@ -948,7 +962,7 @@ body.dark .sort-select {
 }
 
 /* Form */
-.settings-form { display: flex; flex-direction: column; gap: 14px; }
+.settings-form { display: flex; flex-direction: column; gap: 10px; }
 
 .settings-form label {
   display: block;
@@ -1919,6 +1933,7 @@ body.report-modal-open .chat-fab {
   max-width: 100%;
 }
 .report-main { grid-template-columns: minmax(0, var(--profile-report-thumb-width, 160px)) minmax(0, 1fr); }
+.myprofile-container .report-media-wrap { height: clamp(110px, 36cqi, 150px); min-height: 0; }
 .report-media-wrap > .report-evidence--compact { --evidence-cover-width: 100%; --evidence-cover-height: 100%; --evidence-cover-radius: var(--radius-lg); --evidence-cover-border: 6px solid var(--card); }
 .mp-modal-media-tab { --evidence-media-height: 380px; }
 .report-main .ai-result { overflow-wrap: anywhere; }
@@ -1928,3 +1943,23 @@ body.report-modal-open .chat-fab {
 @media (max-width: 480px) {
   .myprofile-container .reports-grid, .myprofile-container .report-main { grid-template-columns: minmax(0, 1fr); }
 }
+
+.myprofile-container .profile-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  padding: 14px;
+  text-align: start;
+}
+.profile-header .profile-avatar { width: 52px; height: 52px; }
+.profile-header .profile-info { min-width: 0; align-items: start; overflow-wrap: anywhere; }
+.profile-header .profile-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 6px;
+}
+.profile-stats .stat-card { display: block; min-width: 0; padding: 6px 2px; }
+.profile-stats .stat-card span { font-size: 1.1rem; }
+.profile-stats .stat-card p { margin: 3px 0 0; letter-spacing: normal; }

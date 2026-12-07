@@ -1,3 +1,4 @@
+import PullToRefreshMain from "./PullToRefreshMain";
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback } from "react";
 import { Outlet } from "react-router-dom";
@@ -29,9 +30,9 @@ function ContractorLayout() {
 
       <ContractorHeader isCollapsed={isCollapsed} />
 
-      <main className={`contractor-main-content ${isCollapsed ? "collapsed" : ""}`}>
+      <PullToRefreshMain className={`contractor-main-content ${isCollapsed ? "collapsed" : ""}`}>
         <Outlet />
-      </main>
+      </PullToRefreshMain>
 
       <ContractorBottomNav />
     </div>

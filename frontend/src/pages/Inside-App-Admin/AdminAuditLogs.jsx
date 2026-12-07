@@ -1,3 +1,8 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { auditLogsUrl } from "../../api/auditLogs";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import React, { useState, useEffect, useCallback } from "react";
@@ -6,7 +11,7 @@ import { useAuthContext } from "../Contexts/AuthContext.jsx";
 import { listAuditLogs } from "../../api/auditLogs.js";
 import {
   ChevronFirst, ChevronLeft, ChevronRight, ChevronLast,
-  ScrollText, Loader2, X, Eye,
+  ScrollText,  X, Eye,
 } from "lucide-react";
 // Reuse all aum-* styles (badges, table, filters, pagination, modal, buttons)
 import "./AdminUserManagement.css";
@@ -129,10 +134,12 @@ export default function AdminAuditLogs() {
   }, [user, isSuperAdmin, navigate]);
 
   // ── List state ────────────────────────────────────────────────────────────
-  const [logs, setLogs]     = useState([]);
-  const [total, setTotal]   = useState(0);
+  const version = useCacheRevision("audit-logs");
+  const initial = peek(auditLogsUrl({ page: 1, page_size: PAGE_SIZE }))?.data;
+  const [logs, setLogs]     = useState(initial?.results ?? []);
+  const [total, setTotal]   = useState(initial?.total ?? 0);
   const [page, setPage]     = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!initial);
   const [error, setError]   = useState(null);
 
   // ── Filter state ──────────────────────────────────────────────────────────
@@ -155,7 +162,6 @@ export default function AdminAuditLogs() {
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
   const fetchLogs = useCallback(async (opts = {}) => {
-    setLoading(true);
     setError(null);
     const params = {
       page:              opts.page              ?? page,
@@ -169,6 +175,7 @@ export default function AdminAuditLogs() {
       date_to:           opts.dateTo    !== undefined ? opts.dateTo    : (dateTo         || undefined),
     };
 
+    setLoading(!peek(auditLogsUrl(params)));
     const res = await listAuditLogs(params);
     setLoading(false);
 
@@ -182,7 +189,7 @@ export default function AdminAuditLogs() {
   }, [page, roleFilter, actionFilter, resourceFilter, dateFrom, dateTo, showToast]); // eslint-disable-line
 
   // Initial load + page changes
-  useEffect(() => { fetchLogs(); }, [page]); // eslint-disable-line
+  useEffect(() => { fetchLogs(); }, [page, version]); // eslint-disable-line
 
   const applyFilters = () => {
     setPage(1);
@@ -220,6 +227,7 @@ export default function AdminAuditLogs() {
             <ScrollText size={22} strokeWidth={2} />
             Audit Logs
           </h1>
+          <RefreshButton />
           <span className="aum-count">
             {total.toLocaleString()} entr{total !== 1 ? "ies" : "y"}
           </span>
@@ -301,11 +309,7 @@ export default function AdminAuditLogs() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan="7" className="aum-empty">
-                  <Loader2 size={24} className="aum-spin" />
-                </td>
-              </tr>
+              <tr><td colSpan={7}><LoadingSkeleton label="Loading audit logs" columns={7} /></td></tr>
             ) : error ? (
               <tr>
                 <td colSpan="7" className="aum-empty">

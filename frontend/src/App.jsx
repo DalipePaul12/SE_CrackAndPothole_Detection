@@ -192,6 +192,7 @@ function AppShell({ showLogin, showSignUp, setShowLogin, setShowSignUp }) {
           <Route element={<AdminLayoutGuard />}>
             <Route path="/adminpanel"               element={<AdminPanel />} />
             <Route path="/adminpanel/reports"       element={<AdminAllReports />} />
+            <Route path="/adminpanel/notifications" element={<Notifications admin />} />
             <Route path="/adminpanel/map"           element={<AdminMapView />} />
             <Route path="/adminpanel/requests"      element={<AdminManageRequests />} />
             <Route path="/adminpanel/managereports" element={<AdminManageReports />} />

@@ -1,3 +1,4 @@
+import RefreshButton from "../../components/RefreshButton";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -189,7 +190,7 @@ function EmptyState({ activeFilter }) {
     <div className="notif-empty-state">
       <div className="notif-empty-icon"><Bell size={28} /></div>
       <h3>{activeFilter === "all" ? "No Notifications Yet" : `No ${activeFilter} notifications`}</h3>
-      <p>When your reports get updates, they will appear here.</p>
+      <p>New notifications will appear here.</p>
     </div>
   );
 }
@@ -281,7 +282,7 @@ function ReportDetailModal({ report, loading, onClose }) {
   );
 }
 
-export default function Notifications() {
+export default function Notifications({ admin = false }) {
   const navigate = useNavigate();
 
   const [activeFilter,  setActiveFilter]  = useState("all");
@@ -330,14 +331,14 @@ export default function Notifications() {
     markAsRead(notif.id);
 
     if (!notif.report_id) return;
-    if (["Repair approved", "Repairs underway", "Repair schedule changed"].includes(notif.title)) {
-      navigate("/dashboard#repair-tracking");
+    if (!admin && ["Repair approved", "Repairs underway", "Repair schedule changed"].includes(notif.title)) {
+      navigate("/dashboard/submissions#repair-tracking");
       return;
     }
 
     const typeKey = resolveTypeKeyFromNotif(notif);
 
-    if (typeKey === "deleted") {
+    if (admin || typeKey === "deleted") {
       setReportLoading(true);
       setReportModal(null);
       const res = await getReport(notif.report_id);
@@ -353,7 +354,7 @@ export default function Notifications() {
     } else {
       navigate(`/dashboard/submissions?report_id=${notif.report_id}&tab=messages`);
     }
-  }, [markAsRead, openNotification, addToast, navigate]);
+  }, [admin, markAsRead, openNotification, addToast, navigate]);
 
   const renderContent = () => {
     if (loading) {
@@ -396,17 +397,20 @@ export default function Notifications() {
             <div className="notif-page-title-group">
               <div className="notif-page-icon-wrap"><Bell size={20} /></div>
               <div>
-                <h1 className="notif-page-title">Notifications</h1>
-                <p className="notif-page-subtitle">Stay updated on your reports</p>
+                <div className="notif-heading-line">
+                  <h1 className="notif-page-title">Notifications</h1>
+                  {unreadCount > 0 && (
+                    <span className="notif-count-pill">
+                    <Bell size={10} /> {unreadCount} unread
+                    </span>
+                  )}
+                </div>
+                <p className="notif-page-subtitle">{admin ? "Report updates and administrative alerts" : "Stay updated on your reports"}</p>
               </div>
-              {unreadCount > 0 && (
-                <span className="notif-count-pill">
-                  <Bell size={10} /> {unreadCount} unread
-                </span>
-              )}
             </div>
 
             <div className="notif-header-actions">
+              <RefreshButton />
               {unreadCount > 0 && (
                 <button
                   className="notif-mark-all-btn"
@@ -419,6 +423,7 @@ export default function Notifications() {
                 </button>
               )}
               <button
+                aria-label="Notification settings"
                 className={`notif-settings-btn ${showSettings ? "active" : ""}`}
                 onClick={() => setShowSettings(v => !v)}
               >

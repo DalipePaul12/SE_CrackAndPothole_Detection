@@ -1,3 +1,8 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { getReportsUrl } from "../../api/reports";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import React, { useEffect, useState, useCallback } from "react";
@@ -31,9 +36,9 @@ const STATUS_LABEL = {
   [REPORT_STATUS.DECLINED]:    "Declined",
 };
 
+const geoCache = {};
+
 function AdminStreetReports() {
-  const [allReports, setAllReports] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [expandedRow, setExpandedRow] = useState(null);
   const [selectedReport, setSelected] = useState(null);
@@ -43,13 +48,18 @@ function AdminStreetReports() {
     status: "All",
     searchQuery: "",
   });
-  const [totalCount,  setTotalCount ] = useState(0);
   const [hasMore,     setHasMore    ] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  const version = useCacheRevision("reports");
+  const initial = peek(getReportsUrl({ page_size: 100, page: 1 }))?.data;
+  const [allReports, setAllReports] = useState(initial?.results ?? []);
+  const [totalCount,  setTotalCount ] = useState(initial?.total ?? 0);
+  const [loading, setLoading] = useState(!initial);
+
   const fetchAll = useCallback(async () => {
-    setLoading(true);
+    setLoading(!peek(getReportsUrl({ page_size: 100, page: 1 })));
     setError(null);
     const res = await getReports({ page_size: 100, page: 1 });
 
@@ -66,14 +76,6 @@ function AdminStreetReports() {
     setCurrentPage(1);
     setHasMore(reportsData.length < total);
     setLoading(false);
-
-    const GEO_CACHE_KEY = "asr_geo_cache";
-    let geoCache = {};
-    try {
-      geoCache = JSON.parse(sessionStorage.getItem(GEO_CACHE_KEY) || "{}");
-    } catch (e) {
-      geoCache = {};
-    }
 
     const CONCURRENCY = 5;
     const needsGeo = reportsData
@@ -119,9 +121,6 @@ function AdminStreetReports() {
         );
       }
 
-      try {
-        sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geoCache));
-      } catch (e) {}
 
       setAllReports([...updated]);
     }
@@ -144,7 +143,7 @@ function AdminStreetReports() {
 
   useEffect(() => {
     fetchAll();
-  }, [fetchAll]);
+  }, [fetchAll, version]);
 
   const damageType = (r) => r.ai_damage_type ?? r.damage_type ?? "—";
   const severity = (r) => r.ai_severity ?? r.severity ?? "—";
@@ -202,6 +201,7 @@ function AdminStreetReports() {
       <div className="asr-filters-card">
         <div className="asr-header">
           <h2>Street Intelligence Matrix</h2>
+          <RefreshButton />
           <span className="asr-total-badge">
             {allReports.length} Dispatches
           </span>
@@ -271,11 +271,7 @@ function AdminStreetReports() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan="7" className="admin-no-data">
-                  Syncing geographic data...
-                </td>
-              </tr>
+              <tr><td colSpan={7}><LoadingSkeleton label="Loading street reports" columns={7} /></td></tr>
             ) : filteredRows.length > 0 ? (
               filteredRows.map((row) => (
                 <React.Fragment key={row.key}>

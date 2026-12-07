@@ -1,3 +1,8 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import RefreshButton from "../../components/RefreshButton";
+import { peek } from "../../api/requestCache";
+import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { getReportsUrl } from "../../api/reports";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -12,7 +17,7 @@ import {
   Check, X, Mail, Camera, Video, MapPin, CheckCircle, XCircle,
   User, AlertTriangle, Calendar, Clock, ChevronDown, Navigation,
   FileText, Image, MessageSquare, Activity, Shield, Send, Download,
-  Loader2,
+  
 } from "lucide-react";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "";
@@ -35,11 +40,14 @@ const PAGE_SIZE = 25;
 export default function AdminManageRequests() {
   const navigate = useNavigate();
   const [filters, setFilters] = useState({ type: "All", severity: "All" });
-  const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [page,    setPage]    = useState(1);
-  const [total,   setTotal]   = useState(0);
+  const version = useCacheRevision("reports");
+  const initial = peek(getReportsUrl({ status: "pending", page, page_size: PAGE_SIZE }))?.data;
+  const [reports, setReports] = useState(initial?.results ?? []);
+  const [total,   setTotal]   = useState(initial?.total ?? 0);
+  const [loading, setLoading] = useState(!initial);
+
   const [selectedReport, setSelected] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [declineDialog, setDeclineDialog] = useState(null);
@@ -59,7 +67,7 @@ export default function AdminManageRequests() {
 
   // Server always filters to status=pending — no client-side status filter needed.
   const fetchPending = useCallback(async (pageNum = 1) => {
-    setLoading(true);
+    setLoading(!peek(getReportsUrl({ status: "pending", page: pageNum, page_size: PAGE_SIZE })));
     setError(null);
     const res = await getReports({ status: "pending", page: pageNum, page_size: PAGE_SIZE });
     if (!res.success) {
@@ -72,7 +80,7 @@ export default function AdminManageRequests() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchPending(page); }, [fetchPending, page]);
+  useEffect(() => { fetchPending(page); }, [fetchPending, page, version]);
 
   // type/severity are presentation filters within the current page only.
   const filtered = reports.filter((r) => {
@@ -188,6 +196,7 @@ export default function AdminManageRequests() {
       <div className="admin-manage-container">
         <div className="admin-filters-container">
           <h2>Manage Requests</h2>
+          <RefreshButton />
           <div className="admin-filters-row">
             <div className="admin-filter-group">
               <label>Damage Type</label>
@@ -241,7 +250,7 @@ export default function AdminManageRequests() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="6" className="no-data">Loading…</td></tr>
+                <tr><td colSpan={6}><LoadingSkeleton label="Loading requests" columns={6} /></td></tr>
               ) : filtered.length > 0 ? (
                 filtered.map((r) => {
 

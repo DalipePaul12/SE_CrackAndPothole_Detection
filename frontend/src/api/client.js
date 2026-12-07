@@ -1,3 +1,4 @@
+import { cachedRequest, scopeCache, invalidateMutation } from "./requestCache.js";
 export const BASE_URL = import.meta.env.VITE_API_URL || "";
 const API_PREFIX = "/api/v1";
 
@@ -23,6 +24,14 @@ export function sessionClaims(token) {
     return null;
   }
 }
+
+function syncCacheOwner() {
+  const claims = sessionClaims(tokenStorage.getAccess());
+  scopeCache(claims ? JSON.stringify([claims.sub, claims.role]) : null);
+}
+syncCacheOwner();
+window.addEventListener("session-change", syncCacheOwner);
+window.addEventListener("storage", syncCacheOwner);
 
 export function validAccess(token) {
   const claims = sessionClaims(token);
@@ -156,6 +165,7 @@ console.log(">>> FETCH", `${BASE_URL}${API_PREFIX}${endpoint}`, "token:", token 
       };
     }
 
+    if ((data?.success ?? true) && options.method !== "GET") invalidateMutation(endpoint);
     return {
       success: data?.success ?? true,
       data:    data?.data ?? data,
@@ -219,7 +229,12 @@ export async function requestRaw(endpoint, options = {}, _isRetry = false) {
 
 // ── Public api object ─────────────────────────────────────────────────────────
 export const api = {
-  get:    (url, options = {}) => request(url, { method: "GET", ...options }),
+  get:    (url, options = {}) => {
+    const load = () => request(url, { method: "GET", ...options });
+    if (url.startsWith("/auth/") || options.cache === "no-store" || url.startsWith("/reports/submission/")) return load();
+    syncCacheOwner();
+    return cachedRequest(url, load);
+  },
   post: (url, body, h = {}) => {
     const isForm = body instanceof URLSearchParams;
     return request(url, {
@@ -318,6 +333,7 @@ export const api = {
         return { success: false, data: null, error: data?.error || data?.detail || `Upload failed (${response.status})` };
       }
 
+      invalidateMutation(url);
       return { success: true, data: data?.data ?? data, error: null };
     } catch (err) {
       return {

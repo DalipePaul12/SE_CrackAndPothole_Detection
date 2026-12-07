@@ -1,3 +1,5 @@
+import { LoadingSkeleton } from "../../components/SkeletonRow";
+import { peek } from "../../api/requestCache";
 import ReportDialog from "../../components/ReportDialog";
 import React, { useEffect, useState } from "react";
 import {
@@ -106,8 +108,8 @@ function fmtDate(iso) {
 
 const AdminSettings = () => {
   const [activeTab,   setActiveTab]   = useState("general");
-  const [settings,    setSettings]    = useState(DEFAULTS);
-  const [loading,     setLoading]     = useState(true);
+  const [settings,    setSettings]    = useState(() => peek("/settings") ? fromApi(peek("/settings").data) : DEFAULTS);
+  const [loading,     setLoading]     = useState(!peek("/settings"));
   const [loadError,   setLoadError]   = useState(null);
   const [saving,      setSaving]      = useState(false);
   const [saved,       setSaved]       = useState(false);
@@ -121,17 +123,20 @@ const AdminSettings = () => {
   const [dirty,       setDirty]       = useState(false);
 
   // ── Load settings on mount ─────────────────────────────────────────────────
-  useEffect(() => {
+  function loadSettings() {
     getSettings().then((res) => {
       if (res.success) {
         setSettings(fromApi(res.data));
         setDirty(false);
+        setLoadError(null);
+        setSaveError(null);
       } else {
         setLoadError(res.error);
       }
       setLoading(false);
     });
-  }, []);
+  }
+  useEffect(loadSettings, []);
 
   // ── Warn before navigating away / closing tab with unsaved changes ─────────
   useEffect(() => {
@@ -240,7 +245,7 @@ const AdminSettings = () => {
           )}
           <button
             className="adm-btn adm-btn-ghost"
-            onClick={() => window.location.reload()}
+            onClick={loadSettings}
             disabled={saving}
           >
             <RotateCcw size={14} strokeWidth={2} /> Discard Changes
@@ -286,7 +291,8 @@ const AdminSettings = () => {
           ))}
         </aside>
 
-        <main className={`settings-content${loading ? " settings-content--loading" : ""}`}>
+        <main className="settings-content">
+          {loading ? <LoadingSkeleton label="Loading settings" /> : <>
           {/* GENERAL */}
           {activeTab === "general" && (
             <section className="adm-card settings-section">
@@ -698,6 +704,7 @@ const AdminSettings = () => {
               </div>
             </section>
           )}
+          </>}
         </main>
       </div>
 

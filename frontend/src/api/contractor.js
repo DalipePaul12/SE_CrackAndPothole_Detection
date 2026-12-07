@@ -13,9 +13,13 @@ function buildQS(params = {}) {
  * GET /contractor/assigned-projects
  * Optional: { status_filter: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" }
  */
-export async function getAssignedProjects({ status_filter } = {}) {
+export function assignedProjectsUrl({ status_filter } = {}) {
   const qs = buildQS(status_filter ? { status_filter } : {});
-  return api.get(`/contractor/assigned-projects${qs}`);
+  return `/contractor/assigned-projects${qs}`;
+}
+
+export function getAssignedProjects(params) {
+  return api.get(assignedProjectsUrl(params));
 }
 
 /**

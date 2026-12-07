@@ -2,6 +2,11 @@
    Chatbot Widget — floating button + expandable chat panel
    ============================================================ */
 
+body:has(dialog[open], [aria-modal="true"], .ccm-overlay, .pcg-backdrop, .mv-panel--open,
+  .leaflet-popup, .maplibregl-popup, .filter-dropdown.open .filter-dropdown-panel, .sub-ai-tooltip-popup) .chatbot-widget {
+  display: none;
+}
+
 .chatbot-widget {
   position: fixed;
   bottom: 24px;

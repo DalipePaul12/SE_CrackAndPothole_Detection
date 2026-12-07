@@ -1,15 +1,17 @@
+import { ResidentRepairs } from "../../components/RepairTracking";
+import RefreshButton from "../../components/RefreshButton";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, submissionMedia } from "../../components/ReportEvidence";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import "./MySubmissions.css";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useReports } from "../../hooks/useReports";
 import { useReportSummary } from "../../hooks/useReportSummary";
 import { useReportStats } from "../../hooks/useReportStats";
-import { getReport, updateReport } from "../../api/reports";
+import { addComment, deleteReport, getComments, getReport, updateReport } from "../../api/reports";
 import { normalizeStatus } from "../../utils/normalizeStatus";
 import {
   FileText, LayoutList, Map, Search, X, SlidersHorizontal,
@@ -129,13 +131,8 @@ function NoteComposer({ reportId, onSent }) {
     setSending(true);
     setErr(null);
     try {
-      const token = localStorage.getItem("access_token");
-      const res = await fetch(`${BASE_URL}/api/v1/reports/${reportId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ content: trimmed }),
-      });
-      if (!res.ok) throw new Error("Failed to send message.");
+      const res = await addComment(reportId, trimmed);
+      if (!res.success) throw new Error("Failed to send message.");
       setText("");
       setSent(true);
       setTimeout(() => setSent(false), 3000);
@@ -470,11 +467,8 @@ function ReportModal({ report, onClose, onDelete, onEdit, onUpdated, onSummaryGe
   };
 
   const loadComments = useCallback(() => {
-    const token = localStorage.getItem("access_token");
-    fetch(`${BASE_URL}/api/v1/reports/${report.id}/comments`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
+    getComments(report.id)
+      .then(res => res.data)
       .then((data) => {
         const arr = Array.isArray(data) ? data : [];
         setComments(arr);
@@ -509,19 +503,8 @@ function ReportModal({ report, onClose, onDelete, onEdit, onUpdated, onSummaryGe
     setDeleteLoading(true);
     setDeleteError("");
     try {
-      const token = localStorage.getItem("access_token");
-      const res = await fetch(`${BASE_URL}/api/v1/reports/${liveReport.id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        let detail = "Failed to withdraw report.";
-        try {
-          const body = await res.json();
-          detail = body?.detail ?? detail;
-        } catch { /* no JSON body */ }
-        throw new Error(detail);
-      }
+      const res = await deleteReport(liveReport.id);
+      if (!res.success) throw new Error(res.error || "Failed to withdraw report.");
       setShowDeleteConfirm(false);
       onDelete(liveReport.id);
       onClose();
@@ -1060,9 +1043,9 @@ function EmptyState({ hasFilters, onClear }) {
         <>
           <h3>No reports yet</h3>
           <p>Be the first to report road damage in your area and help improve your community.</p>
-          <a href="/submit-report" className="sub-empty-action">
+          <Link to="/submit-report" className="sub-empty-action">
             <FileText size={14} /> Report Road Damage
-          </a>
+          </Link>
         </>
       )}
     </div>
@@ -1298,6 +1281,7 @@ function MySubmissions() {
               </div>
 
               <div className="sub-header-controls">
+                {viewMode === "list" && <RefreshButton />}
                 <div className="sub-view-toggle" role="group" aria-label="View mode">
                   <button
                     className={`sub-view-btn ${viewMode === "list" ? "active" : ""}`}
@@ -1519,6 +1503,7 @@ function MySubmissions() {
 
           {!loading && <Pagination page={page} setPage={setPage} total={total} pageSize={15} />}
         </div>
+        <ResidentRepairs />
       </main>
 
       {selectedReport && (

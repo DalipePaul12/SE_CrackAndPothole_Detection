@@ -14,7 +14,8 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -25,11 +26,14 @@ from app.middleware.auth_middleware import (
     require_superadmin,
 )
 from app.middleware.rate_limiter import limiter
-from app.models.enums import UserRole
+from app.models.enums import OTPPurpose, UserRole
+from app.models.otp import OTP
+from app.services.email_service import send_otp_email
 from app.models.user import User
 from app.schemas.user import (
     AdminUserListResponse,
     AdminUserResponse,
+    EmailChangeRequest,
     PasswordChangeRequest,
     UserPublic,
     UserResponse,
@@ -100,6 +104,46 @@ async def update_my_profile(
     current_user: User = Depends(get_current_user),
 ):
     return await user_service.update_user(db, current_user, data)
+
+
+@router.post("/me/email")
+@limiter.limit("5/minute")
+async def change_email(
+    request: Request,
+    data: EmailChangeRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    user = (await db.execute(
+        select(User).where(User.id == current_user.id).with_for_update()
+        .execution_options(populate_existing=True)
+    )).scalar_one()
+    if not auth_service.verify_password(data.current_password, user.hashed_password):
+        raise HTTPException(400, "Current password is incorrect.")
+    if await db.scalar(select(User.id).where(func.lower(User.email) == data.email.lower())):
+        raise HTTPException(409, "This email address is already in use.")
+
+    # This key cannot be an email address accepted by the login or signup flows.
+    key = f"change-email:{user.id}:{user.email}:{data.email}"
+    try:
+        if data.code is None:
+            code = await auth_service.create_otp(db, key, OTPPurpose.email_verify, user.id)
+            background_tasks.add_task(send_otp_email, data.email, code, "email_verify")
+            return {"message": "Check your new inbox for a verification code."}
+        await auth_service.verify_otp(db, key, data.code, OTPPurpose.email_verify, commit=False)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    await db.execute(update(OTP).where(OTP.email.in_([user.email, data.email])).values(is_used=True))
+    user.email = data.email
+    user.is_verified = True
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "This email address is already in use.") from exc
+    return {"message": "Sign-in email updated."}
 
 
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)

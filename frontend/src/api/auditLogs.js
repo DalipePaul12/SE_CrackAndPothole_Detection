@@ -16,6 +16,8 @@ function buildQS(params = {}) {
   return qs ? `?${qs}` : "";
 }
 
+export const auditLogsUrl = params => `/audit-logs${buildQS(params)}`;
+
 function unwrap(res) {
   return {
     success: res?.success ?? false,
@@ -32,5 +34,5 @@ function unwrap(res) {
  * }} params
  */
 export const listAuditLogs = async (params = {}) => {
-  return unwrap(await api.get(`/audit-logs${buildQS(params)}`));
+  return unwrap(await api.get(auditLogsUrl(params)));
 };

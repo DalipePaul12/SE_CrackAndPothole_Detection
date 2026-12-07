@@ -1,14 +1,13 @@
+import { LoadingSkeleton } from "../components/SkeletonRow";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../components/ReportEvidence";
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, MapPin, User, Wrench, DollarSign, Package,
-  FileText, CheckCircle, Clock, AlertTriangle, Image, Loader2,
+  FileText, CheckCircle, Clock, AlertTriangle, Image,
   CalendarDays, Percent,
 } from "lucide-react";
-import { getReport } from "../api/reports";
-import { getReportProject } from "../api/reports";
-import { getProjectCompletion } from "../api/projects";
+import { useRequest } from "../hooks/useRequest";
 import "./ProjectTracking.css";
 
 /* ── Constants ──────────────────────────────────────────────────────────────── */
@@ -110,30 +109,12 @@ function SectionCard({ title, icon, children }) {
 }
 
 function CompletionSection({ projectId }) {
-  const [data,    setData]    = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [err,     setErr]     = useState(null);
-
-  useEffect(() => {
-    if (!projectId) return;
-    let cancelled = false;
-    setLoading(true);
-    getProjectCompletion(projectId)
-      .then(res => {
-        if (!cancelled) {
-          if (res.success) setData(res.data);
-          else setErr("Could not load completion details.");
-        }
-      })
-      .catch(() => { if (!cancelled) setErr("Could not load completion details."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [projectId]);
+  const { data, loading, error: err } = useRequest(projectId ? `/projects/${projectId}/completion` : null);
 
   if (loading) {
     return (
       <SectionCard title="Repair Details" icon={<Wrench size={15} />}>
-        <div className="pt-loading-row"><Loader2 size={18} className="pt-spin" /> Loading…</div>
+        <LoadingSkeleton label="Loading project details" />
       </SectionCard>
     );
   }
@@ -202,42 +183,14 @@ export default function ProjectTracking() {
   const { reportId } = useParams();
   const navigate     = useNavigate();
 
-  const [report,         setReport]         = useState(null);
-  const [project,        setProject]        = useState(null);
-  const [reportLoading,  setReportLoading]  = useState(true);
-  const [projectLoading, setProjectLoading] = useState(false);
-  const [reportErr,      setReportErr]      = useState(null);
-
-  /* Fetch report */
-  useEffect(() => {
-    if (!reportId) return;
-    setReportLoading(true);
-    getReport(reportId)
-      .then(res => {
-        const d = res?.data ?? res;
-        if (d?.id) setReport(d);
-        else setReportErr("Report not found.");
-      })
-      .catch(() => setReportErr("Could not load report."))
-      .finally(() => setReportLoading(false));
-  }, [reportId]);
-
-  /* Fetch associated project */
-  useEffect(() => {
-    if (!reportId) return;
-    setProjectLoading(true);
-    getReportProject(reportId)
-      .then(res => { if (res.success && res.data) setProject(res.data); })
-      .catch(() => { /* no project yet — not an error */ })
-      .finally(() => setProjectLoading(false));
-  }, [reportId]);
+  const { data: report, loading: reportLoading, error: reportErr } = useRequest(`/reports/${reportId}`);
+  const { data: project, loading: projectLoading } = useRequest(`/reports/${reportId}/project`);
 
   /* ── Loading / Error states ── */
   if (reportLoading) {
     return (
       <div className="pt-page pt-centered">
-        <Loader2 size={32} className="pt-spin" />
-        <p>Loading report…</p>
+        <LoadingSkeleton label="Loading report" />
       </div>
     );
   }
@@ -328,7 +281,7 @@ export default function ProjectTracking() {
           {/* Assignment / Project status */}
           <SectionCard title="Project Status" icon={<Wrench size={15} />}>
             {projectLoading ? (
-              <div className="pt-loading-row"><Loader2 size={16} className="pt-spin" /> Loading…</div>
+              <LoadingSkeleton label="Loading project details" />
             ) : !hasProject ? (
               <p className="pt-empty">No project assigned yet. You'll be notified once a contractor is assigned.</p>
             ) : (

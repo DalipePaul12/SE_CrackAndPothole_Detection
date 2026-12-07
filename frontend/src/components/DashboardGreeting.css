@@ -1,0 +1,27 @@
+.dashboard-greeting {
+  margin: 0 0 1rem;
+  padding-inline-start: 0.7rem;
+  border-inline-start: 3px solid var(--primary);
+  color: var(--text);
+  font-size: clamp(1.15rem, 2vw, 1.6rem);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.greeting-letter:last-child {
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .greeting-letter {
+    animation: greeting-keystroke 42ms steps(1, end) backwards;
+  }
+
+  @keyframes greeting-keystroke {
+    from { opacity: 0; }
+    1% { opacity: 1; box-shadow: 2px 0 var(--primary); }
+    to { opacity: 1; box-shadow: none; }
+  }
+}

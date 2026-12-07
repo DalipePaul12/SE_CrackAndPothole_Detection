@@ -27,11 +27,19 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 1.5rem;
-  padding-top: 0.25rem;
+  padding-top: clamp(0.75rem, 2vw, 1.5rem);
   flex-wrap: wrap;
 }
 
 .notif-page-title-group {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+  align-items: center;
+}
+
+.notif-heading-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -80,11 +88,13 @@
 
 .notif-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .notif-mark-all-btn {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -106,8 +116,8 @@
 }
 
 .notif-settings-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--card);
@@ -898,7 +908,7 @@
 
   .notif-header-actions {
     width: 100%;
-    justify-content: flex-end;
+    justify-content: flex-start;
   }
 
   .notif-mark-all-btn {
@@ -967,9 +977,25 @@
     height: 28px;
   }
 
+  .notif-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .notif-card-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+
+  .notif-card-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .notif-action-btn {
-    width: 24px;
-    height: 24px;
+    width: 44px;
+    height: 44px;
     padding: 4px;
   }
 
@@ -987,13 +1013,6 @@
 }
 
 @media (max-width: 360px) {
-  .notif-count-pill {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
-    margin-top: 4px;
-  }
-
   .notif-filter-tab {
     padding: 5px 8px;
     font-size: 0.68rem;
