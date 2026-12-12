@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathlib import Path
 import uuid
 
+from app.services.location_service import check_upload_city
 from app.db.session import get_db
 from app.core.config import settings
 from app.middleware.auth_middleware import get_current_user, require_admin
@@ -204,6 +205,7 @@ async def upload_media_standalone(
             detail={"error": "ACCESS_DENIED"},
         )
 
+    await check_upload_city(db, user, report)
     contents = await file.read()
     validate_file(file, contents)
 
@@ -248,6 +250,7 @@ async def upload_media_for_report(
             detail={"error": "ACCESS_DENIED"},
         )
 
+    await check_upload_city(db, user, report)
     contents = await file.read()
     validate_file(file, contents)
 

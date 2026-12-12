@@ -1,0 +1,76 @@
+﻿.report-action-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  box-sizing: border-box;
+  width: 7rem;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: .5rem;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-action-select:hover:enabled,
+.report-action-select[aria-expanded="true"] {
+  background: var(--bg-secondary);
+  border-color: var(--primary-light);
+}
+
+.report-action-select:disabled,
+.report-action-popover button:disabled {
+  color: var(--text-muted);
+  cursor: wait;
+}
+
+.report-action-select:focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
+.report-action-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .25rem;
+  width: max-content;
+  min-width: 9rem;
+  max-width: calc(100vw - 8px);
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: .65rem;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+}
+
+.report-action-popover button {
+  display: block;
+  width: 100%;
+  padding: .55rem .75rem;
+  border: 0;
+  border-radius: .375rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: .875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.report-action-popover button:hover:enabled,
+.report-action-popover button:focus-visible {
+  background: var(--primary-subtle2);
+  color: var(--text);
+}
+
+.report-action-popover button:focus-visible {
+  outline: 1px solid var(--primary-light);
+  outline-offset: -1px;
+}

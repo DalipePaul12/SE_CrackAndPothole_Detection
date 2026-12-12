@@ -43,6 +43,8 @@ class AdminSettings(Base):
     default_lng  = Column(Float,       nullable=False, default=120.9842)
     default_zoom = Column(Integer,     nullable=False, default=13)
     map_provider = Column(String(32),  nullable=False, default="google")
+    report_city = Column(String(64), nullable=False, default="Malabon")
+    announcement = Column(Text, nullable=False, default="")
     restrict_location = Column(Boolean, nullable=False, default=False)
     nearby_duplicate_check = Column(Boolean, nullable=False, default=True, server_default=true())
 

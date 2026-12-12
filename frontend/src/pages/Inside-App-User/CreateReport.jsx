@@ -455,7 +455,7 @@ function ReviewWarning({ reason }) {
 // ─── AIAnalysisSummary (UNCHANGED) ────────────────────────────────────────────
 function AIAnalysisSummary({
   damageType, severity, aiConfidence, coords,
-  barangay, file, analysisComplete, imageType, isAnalyzing,
+  file, analysisComplete, imageType, isAnalyzing,
 }) {
   const [expanded, setExpanded] = useState(true);
   const riskScore = useMemo(() => {
@@ -475,7 +475,6 @@ function AIAnalysisSummary({
   const checks = [
     { label: "Media uploaded",  ok: !!file,                             warn: false },
     { label: "GPS acquired",    ok: !!coords,                           warn: false },
-    { label: "Street selected", ok: !!barangay,                         warn: false },
     { label: "Damage detected", ok: analysisComplete && !!damageType,   warn: analysisComplete && !damageType },
     {
       label: imageType === "AI-GENERATED" ? "Flagged — admin review" : "Authenticity verified",
@@ -1300,7 +1299,7 @@ setCameraActive(true);
         setBarangayVerified(true);
         setLocationWarning(
           "Location access was denied or unavailable — your barangay could not be detected automatically. " +
-          "Please select your barangay manually before submitting."
+          "Allow location access or upload a geotagged photo."
         );
         setLocationLoading(false);
       },
@@ -1424,7 +1423,6 @@ setCameraActive(true);
       if (analysisComplete && damageType === null)
         { setFormError("No damage detected. Please upload a clear photo/video of road damage."); return; }
     }
-    if (!barangay)    { setFormError("Please select a Barangay."); return; }
     if (!coords)      { setFormError("GPS coordinates required. Please allow location access, or upload a geotagged photo (taken with location enabled on your phone)."); return; }
     if (!disclaimerAccepted) { setFormError("Please accept the legal disclaimer to proceed."); return; }
     setFormError("");
@@ -1488,7 +1486,7 @@ setCameraActive(true);
     const reportPayload = {
       user_id: userId, reporter_name: reporterName,
       latitude: coords.lat, longitude: coords.lng,
-      barangay, street_name: streetName || null,
+      barangay: barangay?.trim() || null, street_name: streetName || null,
       city: city?.trim() || null,
       description: additionalInfo?.trim() || null,
       ai_damage_type: reportPayloadType,
@@ -2162,15 +2160,15 @@ setCameraActive(true);
             </div>
             <div className="snap-form-group half">
               <label htmlFor="barangay-field">
-                BARANGAY <span style={{ color: "red" }} aria-hidden="true">*</span>
+                Barangay (optional)
               </label>
 
               {city && city.trim().toLowerCase() === "malabon" ? (
                 <select id="barangay-field" value={barangay}
                   onChange={(e) => { setBarangay(e.target.value); setBarangayVerified(true); setLocationWarning(""); }}
                   className={!barangay ? "placeholder" : ""}
-                  disabled={isSubmitting} required>
-                  <option value="" disabled>Select Barangay</option>
+                  disabled={isSubmitting}>
+                  <option value="">Leave blank</option>
                   {MALABON_BARANGAYS?.map((b) => (
                     <option key={b} value={b}>{b}</option>
                   ))}
@@ -2183,7 +2181,6 @@ setCameraActive(true);
                   placeholder="Enter barangay"
                   onChange={(e) => { setBarangay(e.target.value); setBarangayVerified(true); setLocationWarning(""); }}
                   disabled={isSubmitting}
-                  required
                 />
               )}
 
@@ -2228,7 +2225,7 @@ setCameraActive(true);
           <AIAnalysisSummary
             damageType={damageType} severity={severity}
             aiConfidence={aiConfidence} coords={coords}
-            barangay={barangay} file={file}
+            file={file}
             analysisComplete={analysisComplete}
             imageType={imageType} isAnalyzing={isAnalyzing}
           />

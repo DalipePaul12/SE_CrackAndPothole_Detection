@@ -24,6 +24,8 @@ class AdminSettingsResponse(BaseModel):
     default_lat:  float
     default_lng:  float
     default_zoom: int
+    report_city: str
+    announcement: str
     restrict_location: bool
     nearby_duplicate_check: bool = True
 
@@ -72,6 +74,8 @@ class AdminSettingsUpdate(BaseModel):
     default_lat:  Optional[float] = None
     default_lng:  Optional[float] = None
     default_zoom: Optional[int]   = Field(None, ge=1, le=20)
+    report_city: Optional[str] = Field(None, max_length=64)
+    announcement: Optional[str] = Field(None, max_length=2000)
     restrict_location: Optional[bool] = None
 
     # Notifications

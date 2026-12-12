@@ -16,6 +16,12 @@ export default function offlineShell() {
         for (const dependency of chunk.imports) if (bundle[dependency]) include(bundle[dependency]);
       }
       include(entry);
+      // Keep citizen dashboard routes available on a first offline visit.
+      for (const file of Object.values(bundle)) {
+        if (file.type === "chunk" && /\/pages\/(Inside-App-User\/|ProjectTracking\.jsx$)/.test(file.facadeModuleId || "")) {
+          include(file);
+        }
+      }
       const source = readFileSync(new URL("./report-worker.js", import.meta.url), "utf8");
       const assets = JSON.stringify([...files]);
       const hash = createHash("sha256").update(source + assets).digest("hex").slice(0, 12);

@@ -10,7 +10,8 @@ from sqlalchemy import select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.middleware.auth_middleware import require_admin
+from app.services.location_service import CITY_BOUNDARIES
+from app.middleware.auth_middleware import get_current_user, require_admin
 from app.middleware.rate_limiter import limiter
 from app.models.admin_settings import AdminSettings
 from app.models.audit_log import AuditLog
@@ -60,6 +61,17 @@ async def get_settings(
     })
 
 
+@router.get("/cities")
+async def get_report_cities(_: User = Depends(require_admin)):
+    return sorted(CITY_BOUNDARIES)
+
+
+@router.get("/announcement")
+async def get_announcement(db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
+    message = await db.scalar(select(AdminSettings.announcement).where(AdminSettings.id == _SINGLETON_ID))
+    return {"message": message or ""}
+
+
 @router.put("", response_model=AdminSettingsResponse)
 @limiter.limit("30/minute")
 async def update_settings(
@@ -72,6 +84,8 @@ async def update_settings(
     Persist admin settings.  Only fields present in the request body are
     written — absent/null fields are left unchanged (partial update).
     """
+    if data.report_city is not None and data.report_city not in CITY_BOUNDARIES:
+        raise HTTPException(422, detail="Choose a supported reporting city.")
     row = await _get_or_create(db)
 
     updates = data.model_dump(exclude_none=True)

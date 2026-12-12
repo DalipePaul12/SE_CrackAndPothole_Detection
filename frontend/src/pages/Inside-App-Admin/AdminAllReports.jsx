@@ -1,4 +1,4 @@
-import RefreshButton from "../../components/RefreshButton";
+import ReportActionSelect from "../../components/ReportActionSelect";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
 import { getReportsUrl } from "../../api/reports";
@@ -17,7 +17,7 @@ import { REPORT_STATUS } from "../../constants/reportStatus";
 import { resolveMediaUrl } from "../../utils/mediaUrl";
 import { getDashboardSummary, getSeverityStats } from "../../api/analytics";
 import {
-  Search, X, Download, Check, XCircle, Trash2, Settings, MapPin, ArrowUpRight,
+  Search, X, Download, Check, XCircle, Trash2, Settings, MapPin,
   Loader2, ChevronFirst, ChevronLeft, ChevronRight, ChevronLast, User,
   AlertTriangle, Calendar, FileText, Wrench, Image, Camera, Paperclip,
   Mail, MailOpen, Send, CheckCircle, ClipboardList, ArrowDown, ArrowUp,
@@ -546,7 +546,6 @@ export default function AdminAllReports() {
         <div className="aar-topbar">
           <div className="aar-title-group">
             <h1 className="aar-title">Reports Database</h1>
-          <RefreshButton />
             <span className="aar-count-badge">{total.toLocaleString()}</span>
           </div>
 
@@ -822,12 +821,14 @@ export default function AdminAllReports() {
                         </td>
 
                         <td className="td-report">
-                          <span className="report-id">{padId(r.id)}</span>
-                          <span className="report-loc" title={location(r)}>{location(r)}</span>
-                          <div className="report-flags">
-                            {isNew      && <span className="flag flag-new">NEW</span>}
-                            {lowConf    && <span className="flag flag-review"><AlertTriangle size={12} /> Low AI</span>}
-                            {isCritical && <span className="flag flag-critical"><Circle size={12} className="icon-critical" /></span>}
+                          <div className="aar-report-summary">
+                            <span className="report-id">{padId(r.id)}</span>
+                            <span className="report-loc" title={location(r)}>{location(r)}</span>
+                            <div className="report-flags">
+                              {isNew      && <span className="flag flag-new">NEW</span>}
+                              {lowConf    && <span className="flag flag-review"><AlertTriangle size={12} /> Low AI</span>}
+                              {isCritical && <span className="flag flag-critical"><Circle size={12} className="icon-critical" /></span>}
+                            </div>
                           </div>
                         </td>
 
@@ -897,60 +898,20 @@ export default function AdminAllReports() {
 
                         {/* ═══ FIXED ACTIONS COLUMN ═══ */}
                         <td className="td-actions" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-actions">
-                            {transitions.length > 0 && (
-                              <select
-                                className="status-select"
-                                disabled={isActing}
-                                value=""
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={(e) => {
-                                  if (e.target.value) handleStatusChange(r.id, e.target.value);
-                                }}
-                              >
-                                <option value="">Change Status…</option>
-                                {transitions.map((t) => (
-                                  <option key={t} value={t}>{STATUS_LABELS[t]}</option>
-                                ))}
-                              </select>
-                            )}
-
-                            {/* MAP BUTTON → AdminMapView.jsx */}
-                            <button
-                              type="button"
-                              className="act-map-btn"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                navigate("/adminpanel/map", {
-                                  state: { focusReport: { id: r.id, lat: r.latitude, lng: r.longitude } },
-                                });
-                              }}
-                              title="View on Map"
-                            >
-                              <MapPin size={14} />
-                            </button>
-
-                            {/* ARROW BUTTON → open modal only */}
-                            <button
-                              type="button"
-                              className="act-detail-btn"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setSelectedReport(r);
-                              }}
-                              title="View Details"
-                            >
-                              <ArrowUpRight size={14} />
-                            </button>
-
-                            {isActing && (
-                              <span className="act-spinner">
-                                <Loader2 size={14} className="spin" />
-                              </span>
-                            )}
-                          </div>
+                          <ReportActionSelect
+                            reportId={r.id}
+                            busy={isActing}
+                            actions={[
+                              { label: "View details", disabled: false, run: () => setSelectedReport(r) },
+                              { label: "View on map", disabled: false, run: () => navigate("/adminpanel/map", {
+                                state: { focusReport: { id: r.id, lat: r.latitude, lng: r.longitude } },
+                              }) },
+                              ...transitions.map(status => ({
+                                label: `Set status to ${STATUS_LABELS[status]}`,
+                                run: () => handleStatusChange(r.id, status),
+                              })),
+                            ]}
+                          />
                         </td>
                       </tr>
                     );

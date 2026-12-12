@@ -8,7 +8,7 @@ import { api } from "../../api/client";
 import ConfirmChangesModal from "../PopUps/ConfirmChangesModal.jsx";
 
 import { BsFillPersonFill } from "react-icons/bs";
-import { MdEmail } from "react-icons/md";
+import { MdEmail, MdHome, MdLocationCity, MdPlace } from "react-icons/md";
 import { FaKey } from "react-icons/fa6";
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { RiLockPasswordFill } from "react-icons/ri";
@@ -45,7 +45,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
 
   const otpForm = useRef(null);
   useEffect(() => {
-    if (isOpen && step === 2 && !modal.show && !loading) {
+    if (isOpen && step === 4 && !modal.show && !loading) {
       otpForm.current?.querySelector(".otp-box")?.focus({ preventScroll: true });
     }
   }, [isOpen, step, modal.show, loading]);
@@ -117,6 +117,12 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
       return;
     }
 
+    if (step < 3) {
+      setSubmitAttempted(false);
+      setStep(step + 1);
+      return;
+    }
+
     if (!isPasswordValid) {
       showModal(
         "Weak Password",
@@ -143,9 +149,9 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
         full_name: formData.full_name,
         email: formData.email,
         password: formData.password,
-        city: formData.city,
-        barangay: formData.barangay,
-        street: formData.street || undefined,
+        city: formData.city.trim(),
+        barangay: formData.barangay.trim(),
+        street: formData.street.trim(),
       });
 
       if (!res.success) {
@@ -158,7 +164,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
         "info",
         () => setModal((m) => ({ ...m, show: false }))
       );
-      setStep(2);
+      setStep(4);
     } catch (err) {
       const msg = extractErrorMessage(err) || "Registration failed. The email may already be in use.";
       showModal("Sign Up Failed", msg, "warning", () => setModal((m) => ({ ...m, show: false })));
@@ -241,7 +247,7 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
     <ReportDialog label="Sign up">
     <div className="sign-up-overlay" onClick={onClose}>
       <div
-        className={`sign-up-content ${step === 2 ? "signup-small" : ""}`}
+        className={`sign-up-content ${step === 4 ? "signup-small" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <button className="signup-close-btn" onClick={onClose} aria-label="Close sign up modal">
@@ -257,191 +263,212 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
         </div>
 
         <div className="sign-up-right">
-          {step === 1 && (
+          {step < 4 && (
             <>
-              <h2>Join Us!</h2>
-              <p className="sign-up-instruction">
-                Create an account to start reporting road damages.
-              </p>
+              <p className="sign-up-instruction" aria-live="polite">Step {step} of 4</p>
+              <h2>{["Personal details", "Address", "Create a password"][step - 1]}</h2>
 
               <form onSubmit={handleSignUpSubmit}>
-                <div className="sign-up-label-form">
-                  <label>Full Name</label>
-                  <div className="icon-input-signup">
-                    <BsFillPersonFill className="icon-signup" />
-                    <input
-                      type="text"
-                      name="full_name"
-                      placeholder="Enter Your Full Name"
-                      required
-                      value={formData.full_name}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={showError("full_name", isFullNameValid) ? "input-error" : ""}
-                    />
-                  </div>
-                  {showError("full_name", isFullNameValid) && (
-                    <span className="field-error-msg">Full name must be at least 2 characters.</span>
-                  )}
-                </div>
-
-                <div className="sign-up-label-form">
-                  <label>Email Address</label>
-                  <div className="icon-input-signup">
-                    <MdEmail className="icon-signup" />
-                    <input
-                      type="email"
-                      name="email"
-                      placeholder="Enter Your Email Address"
-                      required
-                      value={formData.email}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={showError("email", isEmailValid) ? "input-error" : ""}
-                    />
-                  </div>
-                  {showError("email", isEmailValid) && (
-                    <span className="field-error-msg">Please enter a valid email address.</span>
-                  )}
-                </div>
-
-                <div className="sign-up-label-form-province-city">
-                  <div className="sign-up-label-form">
-                    <label>City / Municipality</label>
-                    <select
-                      name="city"
-                      required
-                      value={formData.city}
-                      onChange={handleChange}
-                    >
-                      <option value="" disabled hidden>Select City</option>
-                      <option value="Malabon City">Malabon City</option>
-                    </select>
-                  </div>
-
-                  <div className="sign-up-label-form">
-                    <label>Barangay</label>
-                    <select
-                      name="barangay"
-                      required
-                      value={formData.barangay}
-                      onChange={handleChange}
-                    >
-                      <option value="" disabled hidden>Select Barangay</option>
-                      <option value="Panghulo">Panghulo</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="sign-up-label-form">
-                  <label>
-                    Street Address <span className="label-optional">(optional)</span>
-                  </label>
-                  <div className="icon-input-signup">
-                    <input
-                      type="text"
-                      name="street"
-                      placeholder="e.g. 123 Rizal St."
-                      value={formData.street}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
-
-                <div className="sign-up-label-form">
-                  <label>Password</label>
-                  <div className="icon-input-signup">
-                    <RiLockPasswordFill className="icon-signup" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      placeholder="Min. 8 chars, 1 uppercase, 1 number, 1 symbol"
-                      required
-                      value={formData.password}
-                      onChange={handleChange}
-                      onFocus={() => setPasswordFocused(true)}
-                      onBlur={handleBlur}
-                      className={showError("password", isPasswordValid) ? "input-error" : ""}
-                    />
-                    <span
-                      className="toggle-eye"
-                      onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowPassword((p) => !p); }}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <BsFillEyeFill /> : <BsFillEyeSlashFill />}
-                    </span>
-                  </div>
-
-                  {(passwordFocused || formData.password) && (
-                    <div className="password-requirements">
-                      <p className="password-req-title">Password must contain:</p>
-                      <ul>
-                        <li className={passwordChecks.lowercase ? "req-pass" : "req-fail"}>
-                          <span className="req-icon">{passwordChecks.lowercase ? "✓" : "✕"}</span>
-                          At least one lowercase letter
-                        </li>
-                        <li className={passwordChecks.uppercase ? "req-pass" : "req-fail"}>
-                          <span className="req-icon">{passwordChecks.uppercase ? "✓" : "✕"}</span>
-                          At least one uppercase letter
-                        </li>
-                        <li className={passwordChecks.number ? "req-pass" : "req-fail"}>
-                          <span className="req-icon">{passwordChecks.number ? "✓" : "✕"}</span>
-                          At least one number
-                        </li>
-                        <li className={passwordChecks.symbol ? "req-pass" : "req-fail"}>
-                          <span className="req-icon">{passwordChecks.symbol ? "✓" : "✕"}</span>
-                          At least one symbol
-                        </li>
-                        <li className={passwordChecks.length ? "req-pass" : "req-fail"}>
-                          <span className="req-icon">{passwordChecks.length ? "✓" : "✕"}</span>
-                          Minimum 8 characters
-                        </li>
-                      </ul>
+                {step === 1 && (
+                  <>
+                    <div className="sign-up-label-form">
+                      <label>Full Name</label>
+                      <div className="icon-input-signup">
+                        <BsFillPersonFill className="icon-signup" />
+                        <input
+                          type="text"
+                          name="full_name"
+                          placeholder="Enter Your Full Name"
+                          required
+                          value={formData.full_name}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={showError("full_name", isFullNameValid) ? "input-error" : ""}
+                        />
+                      </div>
+                      {showError("full_name", isFullNameValid) && (
+                        <span className="field-error-msg">Full name must be at least 2 characters.</span>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="sign-up-label-form">
-                  <label>Confirm Password</label>
-                  <div className="icon-input-signup">
-                    <RiLockPasswordFill className="icon-signup" />
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      name="confirmPassword"
-                      placeholder="Re-enter password"
-                      required
-                      value={formData.confirmPassword}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className={showError("confirmPassword", isConfirmPasswordValid) ? "input-error" : ""}
-                    />
-                    <span
-                      className="toggle-eye"
-                      onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowConfirmPassword((p) => !p); }}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                    >
-                      {showConfirmPassword ? <BsFillEyeFill /> : <BsFillEyeSlashFill />}
-                    </span>
-                  </div>
-
-                  {formData.confirmPassword && (
-                    <div className={`password-match-msg ${formData.password === formData.confirmPassword ? "match-pass" : "match-fail"}`}>
-                      <span className="req-icon">
-                        {formData.password === formData.confirmPassword ? "✓" : "✕"}
-                      </span>
-                      {formData.password === formData.confirmPassword ? "Passwords match" : "Passwords do not match"}
+                    <div className="sign-up-label-form">
+                      <label>Email Address</label>
+                      <div className="icon-input-signup">
+                        <MdEmail className="icon-signup" />
+                        <input
+                          type="email"
+                          name="email"
+                          placeholder="Enter Your Email Address"
+                          required
+                          value={formData.email}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={showError("email", isEmailValid) ? "input-error" : ""}
+                        />
+                      </div>
+                      {showError("email", isEmailValid) && (
+                        <span className="field-error-msg">Please enter a valid email address.</span>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </>
+                )}
+                {step === 2 && (
+                  <>
+                    <div className="sign-up-label-form">
+                      <label htmlFor="signup-street">Street Address</label>
+                      <div className="icon-input-signup">
+                        <MdHome className="icon-signup" aria-hidden="true" />
+                        <input
+                          id="signup-street"
+                          type="text"
+                          name="street"
+                          required
+                          pattern=".*\S.*"
+                          placeholder="e.g. 123 Rizal St."
+                          value={formData.street}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
 
-                <button type="submit" disabled={loading || !isPasswordValid}>
-                  {loading ? "Creating Account..." : "Create Account"}
-                  {!loading && <IoMdDoneAll className="finish-signup" />}
+                    <div className="sign-up-label-form">
+                      <label htmlFor="signup-barangay">Barangay</label>
+                      <div className="icon-input-signup">
+                        <MdPlace className="icon-signup" aria-hidden="true" />
+                        <input
+                          id="signup-barangay"
+                          type="text"
+                          name="barangay"
+                          required
+                          pattern=".*\S.*"
+                          placeholder="Enter your barangay"
+                          value={formData.barangay}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="sign-up-label-form">
+                      <label htmlFor="signup-city">City / Municipality</label>
+                      <div className="icon-input-signup">
+                        <MdLocationCity className="icon-signup" aria-hidden="true" />
+                        <input
+                          id="signup-city"
+                          type="text"
+                          name="city"
+                          required
+                          pattern=".*\S.*"
+                          placeholder="Enter your city or municipality"
+                          value={formData.city}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+                {step === 3 && (
+                  <>
+                    <div className="sign-up-label-form">
+                      <label>Password</label>
+                      <div className="icon-input-signup">
+                        <RiLockPasswordFill className="icon-signup" />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          name="password"
+                          placeholder="Enter your password"
+                          required
+                          value={formData.password}
+                          onChange={handleChange}
+                          onFocus={() => setPasswordFocused(true)}
+                          onBlur={handleBlur}
+                          className={showError("password", isPasswordValid) ? "input-error" : ""}
+                        />
+                        <span
+                          className="toggle-eye"
+                          onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowPassword((p) => !p); }}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? <BsFillEyeFill /> : <BsFillEyeSlashFill />}
+                        </span>
+                      </div>
+
+                      {(passwordFocused || formData.password) && (
+                        <div className="password-requirements">
+                          <p className="password-req-title">Password must contain:</p>
+                          <ul>
+                            <li className={passwordChecks.lowercase ? "req-pass" : "req-fail"}>
+                              <span className="req-icon">{passwordChecks.lowercase ? "✓" : "✕"}</span>
+                              At least one lowercase letter
+                            </li>
+                            <li className={passwordChecks.uppercase ? "req-pass" : "req-fail"}>
+                              <span className="req-icon">{passwordChecks.uppercase ? "✓" : "✕"}</span>
+                              At least one uppercase letter
+                            </li>
+                            <li className={passwordChecks.number ? "req-pass" : "req-fail"}>
+                              <span className="req-icon">{passwordChecks.number ? "✓" : "✕"}</span>
+                              At least one number
+                            </li>
+                            <li className={passwordChecks.symbol ? "req-pass" : "req-fail"}>
+                              <span className="req-icon">{passwordChecks.symbol ? "✓" : "✕"}</span>
+                              At least one symbol
+                            </li>
+                            <li className={passwordChecks.length ? "req-pass" : "req-fail"}>
+                              <span className="req-icon">{passwordChecks.length ? "✓" : "✕"}</span>
+                              Minimum 8 characters
+                            </li>
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="sign-up-label-form">
+                      <label>Confirm Password</label>
+                      <div className="icon-input-signup">
+                        <RiLockPasswordFill className="icon-signup" />
+                        <input
+                          type={showConfirmPassword ? "text" : "password"}
+                          name="confirmPassword"
+                          placeholder="Re-enter password"
+                          required
+                          value={formData.confirmPassword}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={showError("confirmPassword", isConfirmPasswordValid) ? "input-error" : ""}
+                        />
+                        <span
+                          className="toggle-eye"
+                          onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowConfirmPassword((p) => !p); }}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                        >
+                          {showConfirmPassword ? <BsFillEyeFill /> : <BsFillEyeSlashFill />}
+                        </span>
+                      </div>
+
+                      {formData.confirmPassword && (
+                        <div className={`password-match-msg ${formData.password === formData.confirmPassword ? "match-pass" : "match-fail"}`}>
+                          <span className="req-icon">
+                            {formData.password === formData.confirmPassword ? "✓" : "✕"}
+                          </span>
+                          {formData.password === formData.confirmPassword ? "Passwords match" : "Passwords do not match"}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+                <button type="submit" disabled={loading || (step === 3 && !isPasswordValid)}>
+                  {step < 3 ? "Continue" : loading ? "Creating Account..." : "Create Account"}
+                  {step === 3 && !loading && <IoMdDoneAll className="finish-signup" />}
                 </button>
+                {step > 1 && (
+                  <button className="button-back-signup" type="button" disabled={loading}
+                    onClick={() => { setSubmitAttempted(false); setStep(step - 1); }}>
+                    Back
+                  </button>
+                )}
               </form>
 
               <div className="sign-up-footer">
@@ -453,9 +480,10 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
             </>
           )}
 
-          {step === 2 && (
+          {step === 4 && (
             <>
               <div className="otp-title-signup">
+                <p className="sign-up-instruction">Step 4 of 4</p>
                 <h2>Check Your Email</h2>
                 <p className="sign-up-instruction">
                   We sent a 6-digit code to <strong>{formData.email}</strong>.

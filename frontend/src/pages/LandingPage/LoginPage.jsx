@@ -27,6 +27,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
 
   const [step, setStep] = useState("credentials");
   const [formData, setFormData] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const [maskedEmail, setMaskedEmail] = useState("");
   const [resendKey, setResendKey] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -41,6 +42,9 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [resetOtpKey, setResetOtpKey] = useState(0);
 
+  if (!isOpen || step !== "credentials") {
+    if (showPassword) setShowPassword(false);
+  }
   if (!isOpen) return null;
 
   const showError = (msg) => {
@@ -248,7 +252,7 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
                     <div className="password-icon-wrapper">
                       <RiLockPasswordFill className="password-icon" />
                       <input
-                        type="password"
+                        type={showPassword ? "text" : "password"}
                         name="password"
                         placeholder="Password"
                         required
@@ -256,6 +260,14 @@ function LoginPage({ isOpen, onClose, onSwitchToSignUp }) {
                         onChange={handleChange}
                         autoComplete="current-password"
                       />
+                      <button
+                        type="button"
+                        className="toggle-eye"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword((visible) => !visible)}
+                      >
+                        {showPassword ? <BsFillEyeSlashFill /> : <BsFillEyeFill />}
+                      </button>
                     </div>
                   </div>
                   <div className="forgot-password-row">

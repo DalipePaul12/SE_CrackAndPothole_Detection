@@ -1,5 +1,5 @@
+import ReportActionSelect from "../../components/ReportActionSelect";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
-import RefreshButton from "../../components/RefreshButton";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
 import { getReportsUrl } from "../../api/reports";
@@ -196,7 +196,6 @@ export default function AdminManageRequests() {
       <div className="admin-manage-container">
         <div className="admin-filters-container">
           <h2>Manage Requests</h2>
-          <RefreshButton />
           <div className="admin-filters-row">
             <div className="admin-filter-group">
               <label>Damage Type</label>
@@ -245,7 +244,7 @@ export default function AdminManageRequests() {
                 <th>Type</th>
                 <th>Date</th>
                 <th>Severity</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -301,30 +300,14 @@ export default function AdminManageRequests() {
                       </td>
 
                       <td onClick={(e) => e.stopPropagation()}>
-                        <div className="admin-action-buttons">
-                          <button
-                            className="admin-confirm-btn"
-                            disabled={actionLoading.has(r.id + "-confirm") || actionLoading.has(r.id + "-decline")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfirmDialog({
-                                id:   r.id,
-                                name: `Report#${String(r.id).padStart(3, "0")}`,
-                              });
-                            }}
-                          ><Check size={13} /> Confirm</button>
-                          <button
-                            className="admin-decline-btn"
-                            disabled={actionLoading.has(r.id + "-confirm") || actionLoading.has(r.id + "-decline")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeclineDialog({
-                                id:   r.id,
-                                name: `Report#${String(r.id).padStart(3, "0")}`,
-                              });
-                            }}
-                          ><X size={13} /> Decline</button>
-                        </div>
+                        <ReportActionSelect
+                          reportId={r.id}
+                          busy={actionLoading.has(r.id + "-confirm") || actionLoading.has(r.id + "-decline")}
+                          actions={[
+                            { label: "Confirm", run: () => setConfirmDialog({ id: r.id, name: `Report#${String(r.id).padStart(3, "0")}` }) },
+                            { label: "Decline", run: () => setDeclineDialog({ id: r.id, name: `Report#${String(r.id).padStart(3, "0")}` }) },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

@@ -467,6 +467,7 @@ input[type="password"]::-ms-clear {
 
 .icon-signup {
   position: absolute;
+  z-index: 1;
   left: clamp(0.75rem, 2.5vw, 1rem);
   top: 50%;
   transform: translateY(-50%);

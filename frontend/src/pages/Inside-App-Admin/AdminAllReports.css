@@ -529,16 +529,16 @@
 .sort-active  { color: var(--primary-light); margin-left: 4px; display: inline-flex; vertical-align: middle; }
 
 /* Column widths — matching screenshot proportions */
-.th-check    { width: 40px;  text-align: center; }
+.aar-table th.th-check { width: 40px; text-align: center; }
 .th-report   { width: 190px; }
 .th-reporter { width: 140px; }
-.th-thumb    { width: 80px;  }
+.aar-table th.th-thumb { width: 80px; text-align: center; }
 .th-type     { width: 90px;  }
 .th-sev      { width: 110px; }
 .th-conf     { width: 110px; }
 .th-status   { width: 120px; }
 .th-date     { width: 100px; }
-.th-actions  { width: 100px; }
+.th-actions  { min-width: 8rem; }
 
 /* Table rows */
 .aar-row {
@@ -570,7 +570,7 @@
 }
 
 /* Report ID + location cell */
-.td-report {
+.aar-report-summary {
   display: flex;
   flex-direction: column;
   gap: 3px;

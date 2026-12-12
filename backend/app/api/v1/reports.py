@@ -84,7 +84,7 @@ from app.schemas.report import (
 )
 from app.services import duplicate_detection, prior_repairs, repair_service, report_service, report_sla, summary_service
 from app.services.notification_service import queue_comment_event, queue_report_event
-from app.services.location_service import is_inside_malabon
+from app.services.location_service import enforce_report_city, check_upload_city
 from app.utils.geo import calculate_distance
 
 logger = logging.getLogger(__name__)
@@ -373,17 +373,8 @@ async def create_report(
 
     settings_result = await db.execute(select(AdminSettings).where(AdminSettings.id == 1))
     admin_settings = settings_result.scalar_one_or_none()
-    if admin_settings and admin_settings.restrict_location:
-        if not is_inside_malabon(data.latitude, data.longitude):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "stage": "location",
-                    "status": "fail",
-                    "reason": "out_of_bounds",
-                    "message": "This location is outside the supported service area.",
-                },
-            )
+    if current_user.role == UserRole.citizen:
+        enforce_report_city(admin_settings, data.latitude, data.longitude)
 
     if current_user.role == UserRole.citizen and (admin_settings is None or admin_settings.nearby_duplicate_check is not False):
         types = duplicate_detection.normalize_damage_types(
@@ -964,6 +955,8 @@ async def upload_media(
 
     if report.owner_id != current_user.id and current_user.role not in _STAFF_ROLES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
+
+    await check_upload_city(db, current_user, report)
 
     # Read file
     contents = await file.read()
