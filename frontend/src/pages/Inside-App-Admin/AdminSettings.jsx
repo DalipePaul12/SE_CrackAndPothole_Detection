@@ -21,10 +21,11 @@ import { getSettings, updateSettings, resetReportStatuses, exportAuditLog } from
 
 // ── snake_case (API) ↔ camelCase (component state) ───────────────────────────
 
+const REPORT_CITIES = ["Caloocan", "Las Piñas", "Makati", "Malabon", "Mandaluyong", "Manila", "Marikina", "Muntinlupa", "Navotas", "Parañaque", "Pasay City", "Pasig", "Pateros", "Quezon City", "San Juan", "Taguig", "Valenzuela"];
+
 function fromApi(d) {
   return {
     orgName:                  d.org_name,
-    municipality:             d.municipality,
     timezone:                 d.timezone,
     contactEmail:             d.contact_email,
     defaultSeverity:          d.default_severity,
@@ -35,6 +36,8 @@ function fromApi(d) {
     defaultLat:               d.default_lat,
     defaultLng:               d.default_lng,
     defaultZoom:              d.default_zoom,
+    reportCity: d.report_city ?? "Malabon",
+    announcement: d.announcement ?? "",
     restrictLocation:         d.restrict_location,
     emailAlerts:              d.email_alerts,
     pushAlerts:               d.push_alerts,
@@ -55,7 +58,6 @@ function fromApi(d) {
 function toApi(s) {
   return {
     org_name:                  s.orgName,
-    municipality:              s.municipality,
     timezone:                  s.timezone,
     contact_email:             s.contactEmail,
     default_severity:          s.defaultSeverity,
@@ -66,6 +68,8 @@ function toApi(s) {
     default_lat:               s.defaultLat,
     default_lng:               s.defaultLng,
     default_zoom:              s.defaultZoom,
+    report_city: s.reportCity,
+    announcement: s.announcement.trim(),
     restrict_location:         s.restrictLocation,
     email_alerts:              s.emailAlerts,
     push_alerts:               s.pushAlerts,
@@ -84,12 +88,12 @@ function toApi(s) {
 
 // ── Hard-coded defaults — shown while the GET is in flight ────────────────────
 const DEFAULTS = {
-  orgName: "Snap2Fix", municipality: "Panghulo", timezone: "Asia/Manila",
+  orgName: "Snap2Fix", timezone: "Asia/Manila",
   contactEmail: "admin@snap2fix.gov", defaultSeverity: "medium",
   autoAssign: true, responseTimeHours: 24, escalateAfterHours: 72,
   dataRetentionDays: 365,
   defaultLat: 14.5995, defaultLng: 120.9842, defaultZoom: 13,
-  restrictLocation: false,
+  restrictLocation: false, reportCity: "Malabon", announcement: "",
   emailAlerts: true, pushAlerts: true, digestFrequency: "daily", criticalAlertSound: true,
   require2FA: false, nearbyDuplicateCheck: true, passwordMinLength: 8, sessionTimeout: 60,
   allowPublicRegistration: false,
@@ -137,7 +141,6 @@ const AdminSettings = () => {
     });
   }
   useEffect(loadSettings, []);
-
   // ── Warn before navigating away / closing tab with unsaved changes ─────────
   useEffect(() => {
     if (!dirty) return;
@@ -308,30 +311,21 @@ const AdminSettings = () => {
                     disabled={loading}
                   />
                 </div>
-                <div className="form-group full-width">
-                  <label className="toggle-label">
-                    <input
-                      type="checkbox"
-                      checked={settings.restrictLocation}
-                      onChange={(e) => handleChange("restrictLocation", e.target.checked)}
-                      disabled={loading}
-                    />
-                    <span className="toggle-slider"></span>
-                    Restrict Reports to Malabon City
-                  </label>
-                  <span className="field-hint">
-                    Reject report submissions whose GPS coordinates fall outside the authoritative Malabon boundary.
-                  </span>
-                </div>
                 <div className="form-group">
-                  <label>Municipality / Coverage Area</label>
-                  <input
-                    className="adm-input"
-                    type="text"
-                    value={settings.municipality}
-                    onChange={(e) => handleChange("municipality", e.target.value)}
+                  <label htmlFor="report-city">Permitted reporting city</label>
+                  <select id="report-city" className="adm-select"
+                    value={settings.restrictLocation ? settings.reportCity : ""}
                     disabled={loading}
-                  />
+                    aria-describedby="report-city-hint"
+                    onChange={e => {
+                      const city = e.target.value;
+                      if (city) handleChange("reportCity", city);
+                      handleChange("restrictLocation", Boolean(city));
+                    }}>
+                    <option value="">Any city</option>
+                    {REPORT_CITIES.map(city => <option key={city}>{city}</option>)}
+                  </select>
+                  <span id="report-city-hint" className="field-hint">Applies citywide using report coordinates.</span>
                 </div>
                 <div className="form-group">
                   <label>Timezone</label>
@@ -676,6 +670,13 @@ const AdminSettings = () => {
                   <span className="field-hint">
                     Only admins can access the panel. Public reporting is paused.
                   </span>
+                </div>
+                <div className="form-group full-width">
+                  <label htmlFor="citizen-announcement">What's new for citizens</label>
+                  <textarea id="citizen-announcement" className="adm-input" rows="4" maxLength={2000}
+                    value={settings.announcement} disabled={loading}
+                    onChange={e => handleChange("announcement", e.target.value)} />
+                  <span className="field-hint">Save to publish this announcement in the citizen app. Clear it and save to withdraw it.</span>
                 </div>
                 <div className="form-group full-width">
                   <label>Maintenance Message</label>

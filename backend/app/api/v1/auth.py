@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timezone
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
@@ -87,22 +88,20 @@ async def register(
         if existing.is_verified:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Registration failed. Please check your details.",
+                detail="Try a different email address to sign up. If you already have an account, log in or use Forgot Password.",
             )
         else:
             # Unverified leftover — resend OTP instead of blocking
-            existing.hashed_password = get_password_hash(user_data.password)
+            existing.hashed_password = await run_in_threadpool(get_password_hash, user_data.password)
             existing.full_name = user_data.full_name
             existing.contact_number = user_data.contact_number
-            await db.commit()
-            await db.refresh(existing)
             code = await auth_service.create_otp(db, existing.email, OTPPurpose.email_verify, existing.id)
             background_tasks.add_task(send_otp_email, existing.email, code, "email_verify")
             return {"message": "Registration successful.", "user_id": existing.id}
 
     new_user = User(
         email=user_data.email,
-        hashed_password=get_password_hash(user_data.password),
+        hashed_password=await run_in_threadpool(get_password_hash, user_data.password),
         full_name=user_data.full_name,
         contact_number=user_data.contact_number,
         role=UserRole.citizen,
@@ -111,10 +110,7 @@ async def register(
         is_verified=False,
     )
     db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
-
-    # ← THIS WAS MISSING
+    await db.flush()
     code = await auth_service.create_otp(db, new_user.email, OTPPurpose.email_verify, new_user.id)
     background_tasks.add_task(send_otp_email, new_user.email, code, "email_verify")
 
@@ -133,7 +129,7 @@ async def login(
     result = await db.execute(select(User).where(User.email == credentials.email))
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(credentials.password, user.hashed_password):
+    if not user or not await run_in_threadpool(verify_password, credentials.password, user.hashed_password):
         logger.warning("Failed login attempt | email=%s | ip=%s", credentials.email, _get_client_ip(request))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -157,8 +153,6 @@ async def login(
     if not require_2fa:
         # ── 2FA disabled: issue tokens immediately after password check ───────
         user.last_login_at = datetime.now(timezone.utc)
-        await db.commit()
-        await db.refresh(user)
         access_token = auth_service.create_access_token(
             user.public_id, user.role.value, expire_minutes=session_timeout
         )
@@ -168,6 +162,7 @@ async def login(
             device_info=request.headers.get("User-Agent"),
             ip_address=_get_client_ip(request),
         )
+        await db.refresh(user)
         logger.info("Login (2FA disabled) | user_id=%d | ip=%s", user.id, _get_client_ip(request))
         return {
             "otp_required": False,
@@ -217,8 +212,6 @@ async def verify_login_otp(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account invalid or deactivated.")
 
     user.last_login_at = datetime.now(timezone.utc)
-    await db.commit()
-    await db.refresh(user)
 
     admin_cfg       = await _load_admin_settings(db)
     session_timeout = (admin_cfg.session_timeout if admin_cfg else None)
@@ -232,6 +225,7 @@ async def verify_login_otp(
         ip_address=ip,
     )
 
+    await db.refresh(user)
     logger.info("Successful 2FA login | user_id=%d | ip=%s", user.id, ip)
 
     return {

@@ -410,7 +410,7 @@ export default function Notifications({ admin = false }) {
             </div>
 
             <div className="notif-header-actions">
-              <RefreshButton />
+              {!admin && <RefreshButton />}
               {unreadCount > 0 && (
                 <button
                   className="notif-mark-all-btn"

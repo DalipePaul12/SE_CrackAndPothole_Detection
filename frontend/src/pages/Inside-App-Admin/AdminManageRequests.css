@@ -176,11 +176,7 @@
 .submissions-table {
   width: 100%;
   border-collapse: collapse;
-  /* ADDED: Allow table to fill the flex container vertically. */
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  table-layout: fixed;
 }
 
 .submissions-table th {
@@ -215,46 +211,8 @@
   width: 40px;
   min-width: 40px;
 }
-/* Report */
-.submissions-table th:nth-child(2),
-.submissions-table td:nth-child(2) { width: 24%; }
-
-/* Type */
-.submissions-table th:nth-child(3),
-.submissions-table td:nth-child(3) { width: 10%; }
-
-/* Date */
-.submissions-table th:nth-child(4),
-.submissions-table td:nth-child(4) { width: 14%; }
-
-/* Severity */
-.submissions-table th:nth-child(5),
-.submissions-table td:nth-child(5) { width: 10%; }
-
-/* Action — needs room for two 88px pills + gap + padding */
-.submissions-table th:nth-child(6),
-.submissions-table td:nth-child(6) {
-  width: 42%;
-  min-width: 190px;
-  text-align: center;
-}
-
-.submissions-table tbody {
-  display: block;
-  overflow-y: auto;
-  /* FIX: Removed fixed max-height: 380px. Now uses flex: 1 to fill the
-     remaining space inside .submissions-table, creating a robust
-     scrollable table body that adapts to any screen size. */
-  flex: 1;
-  min-height: 0;
-}
-
-.submissions-table thead,
-.submissions-table tbody tr {
-  display: table;
-  width: 100%;
-  table-layout: fixed;
-}
+.submissions-table th:nth-child(2) { width: 32%; }
+.submissions-table th:nth-child(6) { width: 8rem; }
 
 .submissions-table tbody tr:hover {
   background: var(--primary-subtle);
@@ -1719,7 +1677,7 @@
 }
 
 .report-cell > .report-evidence--compact { flex: 0 0 auto; --evidence-cover-width: 48px; --evidence-cover-height: 48px; --evidence-cover-radius: 50%; --evidence-cover-border: 2px solid var(--border); }
-.submissions-table-container { min-width: 0; max-width: 100%; overflow-x: auto; }
+.submissions-table-container { min-width: 0; max-width: 100%; overflow: auto; display: block; }
 .submissions-table-container .submissions-table { min-width: 680px; }
 .submissions-table-container .report-cell > :last-child { min-width: 0; overflow-wrap: anywhere; }
 .modal-overlay.amr-detail-overlay, .amr-dialog-overlay {

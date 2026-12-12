@@ -1,3 +1,4 @@
+import { api } from "../api/client";
 import PullToRefreshMain from "./PullToRefreshMain";
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import { useState, useEffect, useCallback } from "react";
@@ -23,6 +24,24 @@ function UserLayout() {
   const navigate = useNavigate();
 
   const { user } = useAuthContext();
+  const [announcement, setAnnouncement] = useState("");
+  const citizenId = user?.public_id ?? user?.id;
+  useEffect(() => {
+    if (!citizenId) return;
+    let sequence = 0;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const request = ++sequence;
+      const result = await api.get("/settings/announcement", { cache: "no-store" });
+      if (request === sequence && result.success) setAnnouncement(result.data.message);
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      sequence++;
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [citizenId]);
   const { liveNotification, openNotification } = useNotifications();
   const { confirmationItems } = useOfflineQueue({
     userId: user?.public_id ?? user?.id,
@@ -78,6 +97,12 @@ return (
       />
 
       <PullToRefreshMain className={`user-main-content ${isCollapsed ? 'collapsed' : ''}`}>
+        {announcement && (
+          <section className="nearby-queue" aria-label="System announcement" role="status">
+            <strong>What's new</strong>
+            <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{announcement}</p>
+          </section>
+        )}
         {confirmationItems.length > 0 && (
           <section className="nearby-queue nearby-queue-item" aria-label="Queued reports needing confirmation">
             <strong>Queued reports · Needs confirmation ({confirmationItems.length})</strong>

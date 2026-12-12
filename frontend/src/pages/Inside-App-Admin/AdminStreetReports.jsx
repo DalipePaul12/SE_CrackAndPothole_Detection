@@ -1,5 +1,4 @@
 import { LoadingSkeleton } from "../../components/SkeletonRow";
-import RefreshButton from "../../components/RefreshButton";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
 import { getReportsUrl } from "../../api/reports";
@@ -201,7 +200,6 @@ function AdminStreetReports() {
       <div className="asr-filters-card">
         <div className="asr-header">
           <h2>Street Intelligence Matrix</h2>
-          <RefreshButton />
           <span className="asr-total-badge">
             {allReports.length} Dispatches
           </span>

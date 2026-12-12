@@ -5,6 +5,7 @@
 import { Routes, Route, Navigate, useLocation, useParams, useNavigate, Outlet } from "react-router-dom";
 import { lazy, Suspense, useState } from "react";
 import "./index.css";
+import { LoadingSkeleton } from "./components/SkeletonRow";
 
 import { getDefaultRoute } from "./hooks/useAuth";
 import ScrollToTop from "./components/ScrollToTop.jsx";
@@ -22,34 +23,34 @@ import HomePage  from "./pages/LandingPage/HomePage.jsx";
 import AboutPage from "./pages/LandingPage/AboutPage.jsx";
 
 // Inside App — User
-import Dashboard       from "./pages/Inside-App-User/Dashboard.jsx";
-import AllReports      from "./pages/Inside-App-User/AllReports.jsx";
-import MapView         from "./pages/Inside-App-User/MapView.jsx";
-import MyProfile       from "./pages/Inside-App-User/MyProfile.jsx";
-import MySubmissions   from "./pages/Inside-App-User/MySubmissions.jsx";
-import ProjectTracking from "./pages/ProjectTracking.jsx";
-import Notifications   from "./pages/Inside-App-User/Notifications.jsx";
-import Settings        from "./pages/Inside-App-User/Settings.jsx";
+const Dashboard = lazy(() => import("./pages/Inside-App-User/Dashboard.jsx"));
+const AllReports = lazy(() => import("./pages/Inside-App-User/AllReports.jsx"));
+const MapView = lazy(() => import("./pages/Inside-App-User/MapView.jsx"));
+const MyProfile = lazy(() => import("./pages/Inside-App-User/MyProfile.jsx"));
+const MySubmissions = lazy(() => import("./pages/Inside-App-User/MySubmissions.jsx"));
+const ProjectTracking = lazy(() => import("./pages/ProjectTracking.jsx"));
+const Notifications = lazy(() => import("./pages/Inside-App-User/Notifications.jsx"));
+const Settings = lazy(() => import("./pages/Inside-App-User/Settings.jsx"));
 
 // Inside App — Contractor
-import ContractorDashboard         from "./pages/Inside-App-Contractor/ContractorDashboard.jsx";
-import ContractorAssignedProjects  from "./pages/Inside-App-Contractor/ContractorAssignedProjects.jsx";
-import ContractorMapView from "./pages/Inside-App-Contractor/ContractorMapView.jsx";
-import ContractorCompletedProjects from "./pages/Inside-App-Contractor/ContractorCompletedProjects.jsx";
-import ContractorProjectDetail     from "./pages/Inside-App-Contractor/ContractorProjectDetail.jsx";
-import ContractorNotifications     from "./pages/Inside-App-Contractor/ContractorNotifications.jsx";
-import ContractorProfile           from "./pages/Inside-App-Contractor/ContractorProfile.jsx";
+const ContractorDashboard = lazy(() => import("./pages/Inside-App-Contractor/ContractorDashboard.jsx"));
+const ContractorAssignedProjects = lazy(() => import("./pages/Inside-App-Contractor/ContractorAssignedProjects.jsx"));
+const ContractorMapView = lazy(() => import("./pages/Inside-App-Contractor/ContractorMapView.jsx"));
+const ContractorCompletedProjects = lazy(() => import("./pages/Inside-App-Contractor/ContractorCompletedProjects.jsx"));
+const ContractorProjectDetail = lazy(() => import("./pages/Inside-App-Contractor/ContractorProjectDetail.jsx"));
+const ContractorNotifications = lazy(() => import("./pages/Inside-App-Contractor/ContractorNotifications.jsx"));
+const ContractorProfile = lazy(() => import("./pages/Inside-App-Contractor/ContractorProfile.jsx"));
 
 // Inside App — Admin
-import AdminPanel          from "./pages/Inside-App-Admin/AdminPanel.jsx";
-import AdminAllReports     from "./pages/Inside-App-Admin/AdminAllReports.jsx";
-import AdminMapView        from "./pages/Inside-App-Admin/AdminMapView.jsx";
-import AdminManageRequests from "./pages/Inside-App-Admin/AdminManageRequests.jsx";
-import AdminManageReports  from "./pages/Inside-App-Admin/AdminManageReports.jsx";
-import AdminStreetReports  from "./pages/Inside-App-Admin/AdminStreetReports.jsx";
-import AdminSettings       from "./pages/Inside-App-Admin/AdminSettings.jsx";
-import AdminUserManagement from "./pages/Inside-App-Admin/AdminUserManagement.jsx";
-import AdminAuditLogs      from "./pages/Inside-App-Admin/AdminAuditLogs.jsx";
+const AdminPanel = lazy(() => import("./pages/Inside-App-Admin/AdminPanel.jsx"));
+const AdminAllReports = lazy(() => import("./pages/Inside-App-Admin/AdminAllReports.jsx"));
+const AdminMapView = lazy(() => import("./pages/Inside-App-Admin/AdminMapView.jsx"));
+const AdminManageRequests = lazy(() => import("./pages/Inside-App-Admin/AdminManageRequests.jsx"));
+const AdminManageReports = lazy(() => import("./pages/Inside-App-Admin/AdminManageReports.jsx"));
+const AdminStreetReports = lazy(() => import("./pages/Inside-App-Admin/AdminStreetReports.jsx"));
+const AdminSettings = lazy(() => import("./pages/Inside-App-Admin/AdminSettings.jsx"));
+const AdminUserManagement = lazy(() => import("./pages/Inside-App-Admin/AdminUserManagement.jsx"));
+const AdminAuditLogs = lazy(() => import("./pages/Inside-App-Admin/AdminAuditLogs.jsx"));
 
 // Errors
 // Errors
@@ -111,7 +112,9 @@ function UserLayoutGuard() {
   return (
     <PrivateRoute>
       <UserLayout>
-        <Outlet />
+        <Suspense fallback={<LoadingSkeleton label="Loading page" />}>
+          <Outlet />
+        </Suspense>
       </UserLayout>
     </PrivateRoute>
   );
@@ -122,7 +125,9 @@ function AdminLayoutGuard() {
   return (
     <AdminRoute>
       <AdminLayout>
-        <Outlet />
+        <Suspense fallback={<LoadingSkeleton label="Loading page" />}>
+          <Outlet />
+        </Suspense>
       </AdminLayout>
     </AdminRoute>
   );
@@ -133,7 +138,9 @@ function ContractorLayoutGuard() {
   return (
     <ContractorRoute>
       <ContractorLayout>
-        <Outlet />
+        <Suspense fallback={<LoadingSkeleton label="Loading page" />}>
+          <Outlet />
+        </Suspense>
       </ContractorLayout>
     </ContractorRoute>
   );

@@ -1,5 +1,5 @@
+import ReportActionSelect from "../../components/ReportActionSelect";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
-import RefreshButton from "../../components/RefreshButton";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
 import { getReportsUrl } from "../../api/reports";
@@ -515,35 +515,20 @@ function AssignContractorSection({ report, initialProject, onAssigned }) {
   );
 }
 
-// REFACTORED ACTION BUTTONS — Removed Assign button
-// New flow: pending → Verify → verified → Start → in_progress → Complete → resolved
-// ═══════════════════════════════════════════════════════════════════════════
-function ActionButtons({ r, onVerify, onStart, onComplete, onCancel, isPatching }) {
-  const st = r.status?.toLowerCase();
-  return (
-    <div className="action-btns">
-      {st === REPORT_STATUS.PENDING  && (
-        <button disabled={isPatching} className="action-btn ab-verify" onClick={e => { e.stopPropagation(); onVerify(); }}>
-          <IcoShield size={11}/> Verify
-        </button>
-      )}
-      {st === REPORT_STATUS.VERIFIED && (
-        <button disabled={isPatching} className="action-btn ab-start" onClick={e => { e.stopPropagation(); onStart(); }}>
-          <IcoWrench size={11}/> Start
-        </button>
-      )}
-      {(st === REPORT_STATUS.VERIFIED || st === REPORT_STATUS.IN_PROGRESS) && (
-        <button disabled={isPatching} className="action-btn ab-complete" onClick={e => { e.stopPropagation(); onComplete(); }}>
-          <IcoCheck size={11}/> Complete
-        </button>
-      )}
-      {![REPORT_STATUS.RESOLVED, REPORT_STATUS.REJECTED, REPORT_STATUS.CANCELLED].includes(st) && (
-        <button disabled={isPatching} className="action-btn ab-reject" onClick={e => { e.stopPropagation(); onCancel(); }}>
-          <IcoBan size={11}/> Cancel
-        </button>
-      )}
-    </div>
-  );
+function ReportActions({ r, onVerify, onStart, onComplete, onCancel, isPatching }) {
+  const status = r.status?.toLowerCase();
+  const actions = [];
+  if (status === REPORT_STATUS.PENDING) actions.push({ label: "Verify", run: onVerify });
+  if (status === REPORT_STATUS.VERIFIED) actions.push({ label: "Start", run: onStart });
+  if ([REPORT_STATUS.VERIFIED, REPORT_STATUS.IN_PROGRESS].includes(status)) {
+    actions.push({ label: "Complete", run: onComplete });
+  }
+  if (![REPORT_STATUS.RESOLVED, REPORT_STATUS.REJECTED, REPORT_STATUS.CANCELLED].includes(status)) {
+    actions.push({ label: "Cancel", run: onCancel });
+  }
+  return actions.length > 0
+    ? <ReportActionSelect reportId={r.id} busy={isPatching} actions={actions} />
+    : null;
 }
 
 const PAGE_SIZE = 25;
@@ -832,9 +817,6 @@ function AdminManageReports() {
       <div className="manage-filters">
         <div className="filters-top-row">
           <h2 className="manage-title">Manage Reports</h2>
-          <div className="refresh-area">
-            <RefreshButton />
-          </div>
         </div>
 
         <div className="search-row">
@@ -1024,23 +1006,23 @@ function AdminManageReports() {
             <thead role="rowgroup">
               <tr role="row">
                 {[
-                  [null,        <input type="checkbox" aria-label="Select page" checked={allSelected} onChange={toggleAll} className="amr-cb" />, false],
-                  [null,        "Report",      false],
-                  ["created_at","Reported",    true ],
-                  [null,        "Damage Type", false],
-                  [null,        "Photo",       false],
-                  ["severity",  "Severity",    true ],
-                  ["priority",  "Priority",    true ],
-                  ["status",    "Status",      true ],
-                  [null,        "Assigned To", false],
-                  [null,        "Actions",     false],
-                ].map(([col, label, sortable], i) => (
+                  ["check", null,        <input type="checkbox" aria-label="Select page" checked={allSelected} onChange={toggleAll} className="amr-cb" />, false],
+                  ["report", null,        "Report",      false],
+                  ["reported", "created_at","Reported",    true ],
+                  ["damage", null,        "Damage Type", false],
+                  ["photo", null,        "Photo",       false],
+                  ["severity", "severity",  "Severity",    true ],
+                  ["priority", "priority",  "Priority",    true ],
+                  ["status", "status",    "Status",      true ],
+                  ["assigned", null,        "Assigned To", false],
+                  ["actions", null,        "Actions",     false],
+                ].map(([columnClass, col, label, sortable]) => (
                   <th
-                    key={i}
+                    key={columnClass}
                     scope="col"
                     role="columnheader"
                     aria-sort={sortable && sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-                    className={sortable ? "sortable" : ""}
+                    className={`col-${columnClass}${sortable ? " sortable" : ""}`}
                   >
                     {sortable ? <button type="button" className="th-content amr-sort-button" onClick={() => handleSort(col)}>
                       {label}<IcoSort size={12} active={sortCol === col} dir={sortDir} />
@@ -1177,7 +1159,7 @@ function AdminManageReports() {
                     </td>
 
                     <td role="cell" className="col-actions" onClick={e => e.stopPropagation()}>
-                      <ActionButtons
+                      <ReportActions
                         r={r}
                         onVerify={()   => handleVerify(r.id)}
                         // ═══════════════════════════════════════════

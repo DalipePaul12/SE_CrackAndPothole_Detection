@@ -438,9 +438,9 @@
 .manage-table .col-photo     { width: 60px; }
 .manage-table .col-severity  { width: 100px; }
 .manage-table .col-priority  { width: 80px; }
-.manage-table .col-status    { width: 100px; }
-.manage-table .col-assigned  { width: 130px; }
-.manage-table .col-actions   { width: 210px; }
+.manage-table .col-status    { width: 116px; }
+.manage-table .col-assigned  { width: 164px; }
+.manage-table .col-actions   { width: 8.5rem; }
 
 .manage-table th {
   position: sticky;
@@ -470,6 +470,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.manage-table td.col-status { white-space: normal; }
+.manage-table .col-photo .th-content { justify-content: center; }
 
 .manage-table td.col-report {
   padding: 10px 8px;
@@ -1478,8 +1481,6 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
 
 @media (max-width: 1200px) {
   .manage-table .col-report   { width: 150px; }
-  .manage-table .col-actions  { width: 200px; }
-  .manage-table .col-assigned { width: 120px; }
 }
 
 @media (max-width: 1024px) {
@@ -1493,9 +1494,6 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
   .manage-table .col-photo     { width: 56px; }
   .manage-table .col-severity  { width: 90px; }
   .manage-table .col-priority  { width: 76px; }
-  .manage-table .col-status    { width: 94px; }
-  .manage-table .col-assigned  { width: 110px; }
-  .manage-table .col-actions   { width: 170px; }
 }
 
 @media (max-width: 768px) {
@@ -1512,11 +1510,6 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
   .filters-trigger-wrap { justify-content: flex-end; }
   .action-btns { flex-wrap: wrap; }
 
-  /* Hide less critical columns on small tablets */
-  .manage-table th.col-damage,
-  .manage-table td.col-damage {
-    display: none;
-  }
 
   .manage-table th,
   .manage-table td {
@@ -1555,7 +1548,6 @@ body.dark .ab-assign { background: rgba(167,139,250,0.12); color: #a78bfa; }
     font-size: 0.78rem;
   }
   .manage-table .col-check { width: 36px; padding-left: 8px; }
-  .manage-table .col-actions { width: 140px; padding-right: 8px; }
   .report-number { font-size: 0.82rem; }
   .report-loc-barangay { font-size: 0.75rem; }
   .report-loc-street { font-size: 0.68rem; }

@@ -247,6 +247,7 @@
 .email-icon,
 .password-icon {
   position: absolute;
+  z-index: 1;
   left: clamp(0.75rem, 2.5vw, 1.25rem);
   top: 50%;
   transform: translateY(-50%);
@@ -330,7 +331,13 @@
 }
 
 /* Password toggle eye inside password wrapper */
+.login-right .password-icon-wrapper input {
+  padding-right: 3.5rem;
+}
+
 .password-icon-wrapper .toggle-eye {
+  border: 0;
+  background: transparent;
   position: absolute;
   right: 1rem;
   top: 50%;
