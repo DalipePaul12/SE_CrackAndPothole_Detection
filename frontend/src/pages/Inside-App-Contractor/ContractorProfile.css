@@ -170,13 +170,15 @@
   width: 72px;
   height: 72px;
 
+  position: relative;
   border-radius: 50%;
-  overflow: hidden;
 
   flex-shrink: 0;
 
   border: 3px solid var(--primary-subtle2);
 }
+
+.cp-avatar img, .cp-avatar-fallback { border-radius: inherit; }
 
 .cp-avatar img {
   width: 100%;
@@ -472,10 +474,11 @@
 /* ── Information Rows ──────────────────────────────────────── */
 
 .cp-info-list {
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
 
-  gap: 4px;
+  gap: 10px;
 }
 
 .cp-info-row {
@@ -483,7 +486,7 @@
   align-items: center;
   gap: 10px;
 
-  padding: 9px 12px;
+  padding: 12px 14px;
 
   border-radius: 8px;
 
@@ -708,4 +711,49 @@
 
     text-align: center;
   }
+}
+.cp-contact-form, .cp-contact-form label {
+  display: grid;
+  gap: 6px;
+}
+.cp-contact-form { gap: 16px; margin-top: 16px; }
+.cp-contact-form input, .cp-contact-form button, .cp-edit-contact {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.cp-contact-form button, .cp-edit-contact { cursor: pointer; }
+.cp-contact-form button + button { margin-left: 8px; }
+
+.cp-edit-contact {
+  align-self: flex-start;
+  width: fit-content;
+  margin-top: 16px;
+  font-size: 0.875rem;
+  padding: 8px 14px;
+}
+.cp-avatar-pencil {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  border: 2px solid var(--card);
+}
+.cp-avatar input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cp-avatar:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .cp-hero-info, .cp-contact-form input { min-width: 0; max-width: 100%; }
+  .cp-name, .cp-section-card .st-row__text { overflow-wrap: anywhere; }
+  .cp-section-card .st-row { flex-wrap: wrap; }
+  .cp-info-value { white-space: normal; overflow-wrap: anywhere; }
 }

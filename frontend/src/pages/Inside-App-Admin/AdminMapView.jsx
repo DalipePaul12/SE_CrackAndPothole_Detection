@@ -1,6 +1,7 @@
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
+import { useReportSwipeDismiss } from "../../hooks/useReportSwipeDismiss";
 import { getReportsUrl } from "../../api/reports";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -837,6 +838,7 @@ function AdminMapView() {
   }, []);
 
   const openLightbox  = (items, startIndex = 0) => { setLightboxItems(items); setLightboxIndex(startIndex); };
+  const swipeDismiss = useReportSwipeDismiss(closePanel);
   const closeLightbox = () => { setLightboxItems([]); setLightboxIndex(0); };
   const lightboxNext  = () => setLightboxIndex((i) => (i + 1) % lightboxItems.length);
   const lightboxPrev  = () => setLightboxIndex((i) => (i - 1 + lightboxItems.length) % lightboxItems.length);
@@ -1122,7 +1124,7 @@ function AdminMapView() {
               )}
             </div>
 
-            <aside className={`amv-panel${panelOpen ? " amv-panel--open" : ""}`} aria-label="Report details">
+            <aside className={`amv-panel${panelOpen ? " amv-panel--open" : ""}`} aria-label="Report details" {...swipeDismiss}>
               <div className="amv-panel-drag" aria-hidden="true" />
 
               {selectedReport && (() => {

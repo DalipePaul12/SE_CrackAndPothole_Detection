@@ -370,15 +370,6 @@ body.dark {
   left: 17px;
 }
 
-.admin-logout-btn {
-  color: #e63946;
-}
-
-.admin-logout-btn:hover {
-  background: #e63946;
-  color: white;
-}
-
 /* ========== MOBILE FULL DRAWER OVERRIDES ========== */
 @media (max-width: 1023px) {
   .admin-sidebar.mobile-open {

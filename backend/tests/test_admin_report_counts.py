@@ -35,7 +35,7 @@ class AdminReportCountsTest(TestCase):
 
         async def test_db():
             with Session(self.engine) as db:
-                yield AsyncMock(execute=AsyncMock(wraps=db.execute))
+                yield AsyncMock(execute=AsyncMock(wraps=db.execute), commit=AsyncMock(wraps=db.commit))
 
         def current_user():
             return SimpleNamespace(id=1, role=self.role)
@@ -62,6 +62,20 @@ class AdminReportCountsTest(TestCase):
     def report(self, report_id, status, age=100, **fields):
         return Report(id=report_id, status=status, latitude=14.66, longitude=120.96,
                       created_at=self.now - timedelta(hours=age), **fields)
+
+    def test_generated_report_summary_is_returned_and_cached(self):
+        with Session(self.engine) as db:
+            db.add(self.report(1, ReportStatus.PENDING, barangay="Panghulo"))
+            db.commit()
+        with patch.object(reports.summary_service, "generate_report_summary", new_callable=AsyncMock) as generate:
+            generate.return_value = None
+            first = self.client.post("/reports/1/summary")
+            self.assertEqual(first.status_code, 200, first.text)
+            self.assertIn("Panghulo", first.json()["ai_summary"])
+            self.assertTrue(first.json()["ai_summary_generated_at"])
+            cached = self.client.post("/reports/1/summary")
+            self.assertEqual(cached.json()["ai_summary"], first.json()["ai_summary"])
+            generate.assert_awaited_once()
 
     def test_summary_and_manila_midnight(self):
         midnight = datetime(2026, 11, 20, 16, tzinfo=timezone.utc)

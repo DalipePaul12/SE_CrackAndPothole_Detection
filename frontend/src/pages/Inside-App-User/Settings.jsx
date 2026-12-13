@@ -62,7 +62,7 @@ function SettingRow({ icon, title, desc, children, danger }) {
   );
 }
 
-function SignInEmail({ email, showToast }) {
+export function SignInEmail({ email, showToast }) {
   const [editing, setEditing] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);

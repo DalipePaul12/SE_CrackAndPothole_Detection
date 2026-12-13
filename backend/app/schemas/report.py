@@ -140,6 +140,8 @@ class ReportResponse(AppBaseModel):
     """
 
     id:    int
+    ai_summary: Optional[str] = None
+    ai_summary_generated_at: Optional[datetime] = None
     owner: Optional[UserPublic] = None
 
     # ── Location ──────────────────────────────────────────────────────────────

@@ -1053,6 +1053,7 @@
   }
   .amv-panel--open { transform: translateY(0); }
   .amv-panel-drag  { display: block; }
+  .amv-panel { overscroll-behavior-y: contain; }
 }
 
 @media (max-width: 768px) {

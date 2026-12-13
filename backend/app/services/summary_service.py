@@ -5,7 +5,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-client = AsyncGroq(api_key=settings.GROQ_API_KEY) if settings.GROQ_API_KEY else None
+client = AsyncGroq(api_key=settings.GROQ_API_KEY, timeout=12, max_retries=0) if settings.GROQ_API_KEY else None
 
 if not settings.GROQ_API_KEY:
     logger.warning("GROQ_API_KEY is not set — AI summary generation will be disabled.")

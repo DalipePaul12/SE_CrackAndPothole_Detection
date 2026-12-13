@@ -1,3 +1,4 @@
+import { prepareProfilePicture } from "../../utils/profilePicture";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
@@ -203,7 +204,7 @@ const imageUrl = attachments[0]?.file_url
   return (
     <ReportDialog label="Report details" onClose={onClose}>
     <div
-      className="modal-overlay"
+      className="modal-overlay profile-report-overlay"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="mp-modal-box" onClick={(e) => e.stopPropagation()}>
@@ -559,31 +560,13 @@ function MyProfile() {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      showToast("Only JPEG or PNG images are allowed.", "error");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast("File too large. Maximum size is 5 MB.", "error");
-      return;
-    }
     setUploading(true);
-    const source = URL.createObjectURL(file);
     try {
-      const image = new Image();
-      image.src = source;
-      await image.decode();
-      const scale = Math.min(1, 256 / Math.max(image.width, image.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-      await update({ profile_picture_url: canvas.toDataURL("image/png") });
+      await update({ profile_picture_url: await prepareProfilePicture(file) });
       showToast("Profile picture updated!", "success");
-    } catch {
-      showToast("Failed to upload picture. Try again.", "error");
+    } catch (error) {
+      showToast(error.message || "Failed to upload picture. Try again.", "error");
     } finally {
-      URL.revokeObjectURL(source);
       setUploading(false);
     }
   };
@@ -769,6 +752,12 @@ function MyProfile() {
                         key={report.id}
                         className="report-card"
                         onClick={() => setSelectedReport(report)}
+                        onKeyDown={(event) => {
+                          if (event.target === event.currentTarget && ["Enter", " "].includes(event.key)) {
+                            event.preventDefault();
+                            setSelectedReport(report);
+                          }
+                        }}
                         role="button"
                         tabIndex={0}
                         aria-label={`View details for report #${report.id}`}
@@ -784,6 +773,7 @@ function MyProfile() {
                           </div>
                         </div>
 
+                        <span className="profile-report-stage">{statusToStage(report.status)}</span>
                         <div className="report-main">
                           {hasSubmissionEvidence(report) ? <div className="report-media-wrap"><ReportEvidence report={report} compact /></div> : <ReportMedia media={media} reportId={report.id} />}
                           <div className="ai-result">

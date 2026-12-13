@@ -89,9 +89,7 @@
   --mv-zoom-border:    #1f4a2e;
 }
 
-/* ─── Reset ──────────────────────────────────────────────────────────────────── */
-html, body { margin: 0; padding: 0; background: var(--mv-bg); }
-*, *::before, *::after { box-sizing: border-box; }
+.mv-shell *, .mv-shell *::before, .mv-shell *::after { box-sizing: border-box; }
 
 /* ═══════════════════════════════════════════════
    SHELL — full viewport column
@@ -1343,6 +1341,7 @@ html, body { margin: 0; padding: 0; background: var(--mv-bg); }
     z-index: var(--z-drawer);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
   .mv-panel--open {
     transform: translateY(0);

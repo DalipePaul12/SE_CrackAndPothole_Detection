@@ -302,6 +302,8 @@
 /* ── Mobile ───────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .ccp-page      { padding: 20px 16px; }
-  .ccp-card-grid { grid-template-columns: 1fr; }
-  .ccp-skeleton-grid { grid-template-columns: 1fr; }
+  .ccp-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .ccp-skeleton-grid { grid-template-columns: minmax(0, 1fr); }
+  .ccp-card { overflow-wrap: anywhere; }
+  .ccp-card-header, .ccp-id-row, .ccp-action-row { flex-wrap: wrap; }
 }

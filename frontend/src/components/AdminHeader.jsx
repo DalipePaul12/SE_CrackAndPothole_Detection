@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import "./AdminHeader.css";
 
@@ -15,7 +16,9 @@ export default function AdminHeader({ title = "Admin Panel", onMenuClick, isColl
             {isSidebarOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         )}
-        <h2 className="admin-header-title">{title}</h2>
+        <h2 className="admin-header-title">
+          <Link to="/adminpanel" aria-label="Admin dashboard">{title}</Link>
+        </h2>
       </div>
 
     </header>

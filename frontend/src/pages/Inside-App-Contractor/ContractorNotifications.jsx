@@ -1,4 +1,4 @@
-import RefreshButton from "../../components/RefreshButton";
+import { LoadingSkeleton } from "../../components/SkeletonRow";
 import Toast, { ToastStack } from "../../components/Toast";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -204,7 +204,7 @@ function ReportDetailModal({ report, loading, onClose }) {
         <button className="notif-modal-close" aria-label="Close" onClick={onClose}><X size={18} /></button>
 
         {loading ? (
-          <div className="notif-modal-loading">Loading report…</div>
+          <LoadingSkeleton label="Loading report" />
         ) : (
           <>
             <div className="notif-modal-header">
@@ -349,9 +349,7 @@ export default function ContractorNotifications() {
 
   const renderContent = () => {
     if (loading) {
-      return Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="skeleton-row" />
-      ));
+      return <LoadingSkeleton label="Loading notifications" columns={2} />;
     }
     if (error) {
       return (
@@ -401,7 +399,6 @@ export default function ContractorNotifications() {
             </div>
 
             <div className="notif-header-actions">
-              <RefreshButton />
               {unreadCount > 0 && (
                 <button
                   className="notif-mark-all-btn"

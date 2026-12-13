@@ -299,15 +299,6 @@
   left: 17px;
 }
 
-.contractor-logout-btn {
-  color: #e63946;
-}
-
-.contractor-logout-btn:hover {
-  background: #e63946;
-  color: white;
-}
-
 /* ── Mobile Full Drawer ── */
 @media (max-width: 1023px) {
   .contractor-sidebar.mobile-open {

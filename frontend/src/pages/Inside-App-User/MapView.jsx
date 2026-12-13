@@ -3,6 +3,7 @@ import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import ReportDirectionsLayer from "../../components/ReportDirectionsLayer";
+import { useReportSwipeDismiss } from "../../hooks/useReportSwipeDismiss";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import "./MapView.css";
@@ -496,6 +497,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
     setTimeout(() => setSelected(null), 300);
   }, []);
 
+  const swipeDismiss = useReportSwipeDismiss(closePanel);
   const tile    = TILES[tileKey];
   const tileUrl = isDark ? tile.dark : tile.light;
 
@@ -743,6 +745,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
           ══════════════════════════════════════════════════════════════════ */}
           <aside
             className={`mv-panel${panelOpen ? " mv-panel--open" : ""}`}
+            {...swipeDismiss}
             aria-label="Report details"
             aria-hidden={!panelOpen}
           >

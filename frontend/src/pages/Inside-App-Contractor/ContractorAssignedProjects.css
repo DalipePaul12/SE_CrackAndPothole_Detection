@@ -448,6 +448,8 @@
 /* ── Mobile ───────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .cap-page       { padding: 20px 16px; }
-  .cap-card-grid  { grid-template-columns: 1fr; }
-  .cap-skeleton-grid { grid-template-columns: 1fr; }
+  .cap-card-grid  { grid-template-columns: minmax(0, 1fr); }
+  .cap-skeleton-grid { grid-template-columns: minmax(0, 1fr); }
+  .cap-card { overflow-wrap: anywhere; }
+  .cap-card-header, .cap-card-id-row, .cap-card-actions { flex-wrap: wrap; }
 }

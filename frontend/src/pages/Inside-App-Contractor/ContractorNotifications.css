@@ -1,6 +1,8 @@
 @media (max-width: 768px) {
-  .contractor-notifications-page .notif-header-actions {
-    justify-content: flex-end;
-  }
+  .contractor-notifications-page .notif-page-header,
+  .contractor-notifications-page .notif-card-top,
+  .contractor-notifications-page .notif-header-actions { flex-wrap: wrap; }
+
+  .contractor-notifications-page .notif-header-actions { justify-content: flex-end; }
+  .contractor-notifications-page .notif-card-message { overflow-wrap: anywhere; }
 }
- 

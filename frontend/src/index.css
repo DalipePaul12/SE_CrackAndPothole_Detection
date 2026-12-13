@@ -10,7 +10,6 @@
 }
 
 /* ── Base Styles ──────────────────────────────────────────────── */
-html,
 body {
   min-height: 100vh;
   background-color: var(--bg);
@@ -592,4 +591,8 @@ body.dark .adm-card-glass {
 }
 @media (max-width: 480px) {
   .adm-stats-row { grid-template-columns: 1fr; }
+}
+.admin-header-title a, .contractor-header-title a {
+  color: inherit;
+  text-decoration: none;
 }

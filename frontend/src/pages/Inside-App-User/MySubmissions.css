@@ -2954,11 +2954,49 @@ body.report-modal-open iframe[title*="chat" i] {
 .sub-report-overlay > .sub-modal-content { max-width: 760px; max-height: 100%; box-sizing: border-box; }
 .sub-report-overlay .sub-modal-content > :not(.sub-modal-body) { flex-shrink: 0; }
 .sub-report-overlay .sub-modal-body { min-width: 0; overflow-x: hidden; overscroll-behavior: contain; overflow-wrap: anywhere; }
-.sub-report-overlay .sub-modal-header { padding-inline-end: 54px; }
+.sub-report-overlay .sub-modal-header { padding-inline-end: 0; }
+.sub-report-overlay .sub-modal-header > :first-child {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding-inline-end: 54px;
+}
 .sub-report-overlay .sub-modal-close-btn { width: 44px; height: 44px; }
+.sub-report-overlay .sub-modal-actions-row { margin-inline-start: auto; justify-content: flex-end; }
+.sub-report-overlay #sub-withdraw-rule { flex-basis: 100%; text-align: end; }
+.sub-report-overlay #sub-withdraw-rule { color: var(--subtext); font-size: 0.75rem; }
 @media (max-width: 640px) {
   .sub-report-overlay .sub-detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .sub-report-overlay .sub-modal-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sub-report-overlay .sub-status-progress:not(.sub-declined-progress) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr) 8px) minmax(0, 1fr);
+    align-items: start;
+    padding: 8px 6px;
+    margin-bottom: 8px;
+  }
+  .sub-report-overlay .sub-progress-step { min-width: 0; }
+  .sub-report-overlay .sub-progress-line { margin: 10px 0 0; }
+  .sub-report-overlay .sub-step-label {
+    font-size: 0.6875rem;
+    margin-top: 0;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sub-report-overlay .sub-modal-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .sub-report-overlay .sub-modal-tab {
+    min-height: 34px;
+    padding: 4px 2px;
+    gap: 3px;
+    font-size: 0.75rem;
+    white-space: normal;
+  }
+}
+@media (max-width: 480px) {
+  .sub-report-overlay .sub-modal-tab svg { display: none; }
 }
 
 .submissions-page .submissions-header-card { padding: 12px; margin-bottom: 12px; }
