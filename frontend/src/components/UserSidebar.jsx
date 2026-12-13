@@ -1,5 +1,6 @@
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./UserSidebar.css";
+import "./SidebarLogout.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useTheme } from "../pages/Contexts/ThemeContext";
@@ -213,7 +214,7 @@ function UserSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse, onReportM
         </button>
 
         <button
-          className="user-footer-btn user-logout-btn"
+          className="user-footer-btn sidebar-logout"
           onClick={() => setShowLogoutConfirm(true)}
           title={isCollapsed ? "Logout" : ""}
         >

@@ -37,15 +37,6 @@ body.dark {
   --mp-input-bg:        var(--input-bg);
 }
 
-/* FIX: aggressively fill the entire viewport root so no white
-   shows through at the very top corners or edges */
-html, body, #root, #app {
-  background-color: var(--bg) !important;
-  min-height: 100vh;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
 /* ============================================================
    LOADING
    ============================================================ */
@@ -1963,3 +1954,73 @@ body.report-modal-open .chat-fab {
 .profile-stats .stat-card { display: block; min-width: 0; padding: 6px 2px; }
 .profile-stats .stat-card span { font-size: 1.1rem; }
 .profile-stats .stat-card p { margin: 3px 0 0; letter-spacing: normal; }
+
+.profile-report-stage { display: none; }
+
+@media (max-width: 768px) {
+  .myprofile-container { margin-top: 0; }
+  .myprofile-container .profile-tabs,
+  .myprofile-container .settings-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .myprofile-container .profile-tabs { margin: 12px 0; }
+  .myprofile-container .profile-tabs button,
+  .myprofile-container .settings-actions button {
+    min-height: 44px;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+  .myprofile-container .stat-card { border-radius: 10px; }
+  .myprofile-container .profile-content { padding: 0; background: transparent; border: 0; box-shadow: none; }
+  .myprofile-container .profile-content-header { gap: 6px; margin-bottom: 10px; }
+  .myprofile-container .feed-sort { flex: 1; min-width: 0; }
+  .myprofile-container .sort-select { min-width: 0; max-width: 100%; }
+  .myprofile-container .profile-settings,
+  .myprofile-container .settings-form,
+  .myprofile-container .input-with-icon { box-sizing: border-box; width: 100%; min-width: 0; }
+  .myprofile-container .input-with-icon input { padding-right: 12px; font-size: 16px; }
+  .myprofile-container .reports-grid { gap: 8px; }
+  .myprofile-container .report-card { padding: 12px; border-radius: 12px; }
+  .myprofile-container .report-header { margin-bottom: 2px; }
+  .profile-report-stage {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: capitalize;
+    margin-bottom: 8px;
+  }
+  .myprofile-container .report-main {
+    grid-template-columns: clamp(56px, 20%, 84px) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .myprofile-container .report-media-wrap { height: 64px; }
+  .myprofile-container .report-evidence--compact { --evidence-cover-radius: 8px; --evidence-cover-border: 0; }
+  .myprofile-container .ai-result { padding: 0; background: transparent; border: 0; box-shadow: none; }
+  .myprofile-container .ai-result p { margin: 2px 0; }
+  .myprofile-container .ai-result :is(h4, h5, .confidence-bar-wrap),
+  .myprofile-container .report-card :is(.report-description, .status-timeline) { display: none; }
+  .myprofile-container .report-location { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+  .report-dialog-overlay > .profile-report-overlay {
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: var(--overlay);
+    backdrop-filter: none;
+  }
+  .report-dialog-overlay > .profile-report-overlay > .mp-modal-box {
+    max-height: 85dvh;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
+  }
+  .profile-report-overlay .mp-modal-body { min-height: 0; overflow: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .profile-report-overlay .mp-modal-close { min-width: 44px; min-height: 44px; }
+  .profile-report-overlay .mp-modal-row strong { min-width: 0; overflow-wrap: anywhere; }
+  .profile-report-overlay .mp-modal-map-btn { width: fit-content; min-height: 44px; border-radius: 10px; }
+}

@@ -1,5 +1,6 @@
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./AdminSidebar.css";
+import "./SidebarLogout.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
@@ -205,7 +206,7 @@ function AdminSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
           <span className={isCollapsed ? "hidden" : ""}>Settings</span>
         </Link>
         <button
-          className="admin-footer-btn admin-logout-btn"
+          className="admin-footer-btn sidebar-logout"
           onClick={() => setShowLogoutConfirm(true)}
           title={isCollapsed ? "Logout" : ""}
         >

@@ -6,10 +6,10 @@ import StatCard from "../../components/StatCard";
 import { useState, useEffect, useCallback } from "react";
 import {
   User,
-  Mail,
   Phone,
   MapPin,
   Calendar,
+  Pencil,
   ShieldCheck,
   Wrench,
   CheckSquare,
@@ -17,7 +17,9 @@ import {
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
-import { getMyProfile } from "../../api/users";
+import { prepareProfilePicture } from "../../utils/profilePicture";
+import { SignInEmail } from "../Inside-App-User/Settings";
+import { getMyProfile, updateMyProfile } from "../../api/users";
 import { updateAvailability } from "../../api/contractor";
 import { useContractorProjects } from "../../hooks/useContractorProjects";
 import "./ContractorProfile.css";
@@ -47,6 +49,10 @@ export default function ContractorProfile() {
   const [toggling,  setToggling]  = useState(false);
   const [toastMsg,  setToastMsg]  = useState(null);
 
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
   const { projects } = useContractorProjects();
 
   // ── Derived stats ──────────────────────────────────────────────────────────
@@ -56,7 +62,7 @@ export default function ContractorProfile() {
 
   // ── Load profile ───────────────────────────────────────────────────────────
   const loadProfile = useCallback(async () => {
-    setLoading(!peek("/users/me"));
+
     setError(null);
     const res = await getMyProfile();
     setLoading(false);
@@ -92,6 +98,43 @@ export default function ContractorProfile() {
     }
   }, [available, toggling, showToast]);
 
+  async function saveChanges(payload) {
+    const result = await updateMyProfile(payload);
+    if (!result.success) throw new Error(result.error || "Could not save your profile.");
+    setProfile(result.data);
+  }
+
+  async function saveContact(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    for (const field of Object.keys(values)) values[field] = values[field].trim() || null;
+    setSaving(true);
+    try {
+      await saveChanges(values);
+      setEditing(false);
+      showToast("Contact information saved.", "success");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changePhoto(event) {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    try {
+      await saveChanges({ profile_picture_url: await prepareProfilePicture(file) });
+      showToast("Profile picture updated.", "success");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   // ── Location string ────────────────────────────────────────────────────────
   const locationStr = profile
     ? [profile.street, profile.barangay, profile.city, profile.country]
@@ -103,7 +146,7 @@ export default function ContractorProfile() {
 
   if (loading) {
     return (
-      <div className="cp-page">
+      <div className="cp-page" role="status" aria-label="Loading profile">
         <div className="cp-skeleton-block" />
         <div className="cp-skeleton-block short" />
         <div className="cp-skeleton-block" />
@@ -139,7 +182,7 @@ export default function ContractorProfile() {
 
       {/* ── Profile hero card ─────────────────────────────────────────────── */}
       <div className="cp-hero-card">
-        <div className="cp-avatar">
+        <label className="cp-avatar" title="Change profile photo">
           {profile?.profile_picture_url ? (
             <img src={profile.profile_picture_url} alt={profile.full_name} />
           ) : (
@@ -147,7 +190,10 @@ export default function ContractorProfile() {
               <User size={32} />
             </div>
           )}
-        </div>
+          <span className="cp-avatar-pencil"><Pencil size={13} aria-hidden="true" /></span>
+          <input type="file" aria-label="Change profile photo" accept="image/jpeg,image/png"
+            onChange={changePhoto} disabled={uploading} aria-busy={uploading} />
+        </label>
 
         <div className="cp-hero-info">
           <h1 className="cp-name">{profile?.full_name || "Contractor"}</h1>
@@ -194,12 +240,31 @@ export default function ContractorProfile() {
       {/* ── Contact & location info ────────────────────────────────────────── */}
       <div className="cp-section-card">
         <h2 className="cp-section-title">Contact Information</h2>
+        <SignInEmail email={profile?.email} showToast={showToast} />
+        {editing ? <form className="cp-contact-form" onSubmit={saveContact}>
+          {[
+            ["contact_number", "Contact number", 20],
+            ["street", "Street", 200],
+            ["barangay", "Barangay", 100],
+            ["city", "City", 100],
+          ].map(([name, label, maxLength]) => (
+            <label key={name}>{label}
+              <input name={name} type={name === "contact_number" ? "tel" : "text"}
+                maxLength={maxLength} defaultValue={profile?.[name] || ""} disabled={saving} />
+            </label>
+          ))}
+          <div>
+            <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
+            <button type="button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form> : <>
         <div className="cp-info-list">
-          <InfoRow icon={Mail}     label="Email"          value={profile?.email} />
           <InfoRow icon={Phone}    label="Contact Number" value={profile?.contact_number} />
           <InfoRow icon={MapPin}   label="Location"       value={locationStr} />
           <InfoRow icon={Calendar} label="Member Since"   value={fmtDate(profile?.created_at)} />
         </div>
+          <button className="cp-edit-contact" aria-label="Edit contact information" onClick={() => setEditing(true)}>Edit</button>
+        </>}
       </div>
 
       {/* ── Account status ────────────────────────────────────────────────── */}
@@ -216,9 +281,6 @@ export default function ContractorProfile() {
             {available ? "Available" : "Busy"}
           </span>
         </div>
-        <p className="cp-status-note">
-          To update your name, contact number, or location please contact your administrator.
-        </p>
       </div>
     </div>
   );

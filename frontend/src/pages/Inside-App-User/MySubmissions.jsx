@@ -386,6 +386,7 @@ function ReportModal({ report, onClose, onDelete, onEdit, onUpdated, onSummaryGe
   const [unread, setUnread]               = useState(0);
   const [unreadAdmin, setUnreadAdmin]     = useState(0);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showWithdrawRule, setShowWithdrawRule] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError]     = useState("");
   const [shareMsg, setShareMsg]           = useState("");
@@ -548,8 +549,10 @@ function ReportModal({ report, onClose, onDelete, onEdit, onUpdated, onSummaryGe
                     <Pencil size={12} /> Edit
                   </button>
                 )}
-                {canDelete && !isEditing && (
-                  <button className="sub-modal-action-btn sub-action-delete" onClick={() => setShowDeleteConfirm(true)}>
+                {!isEditing && (
+                  <button type="button" className="sub-modal-action-btn sub-action-delete"
+                    aria-describedby={showWithdrawRule && !canDelete ? "sub-withdraw-rule" : undefined}
+                    onClick={() => canDelete ? setShowDeleteConfirm(true) : setShowWithdrawRule(true)}>
                     <Trash2 size={12} /> Withdraw
                   </button>
                 )}
@@ -558,6 +561,9 @@ function ReportModal({ report, onClose, onDelete, onEdit, onUpdated, onSummaryGe
                 </button>
                 {shareMsg && <span className="sub-share-msg">{shareMsg}</span>}
               </div>
+              {!isEditing && !canDelete && showWithdrawRule && (
+                <small id="sub-withdraw-rule" role="status">Withdrawal is available for pending or declined reports only.</small>
+              )}
             </div>
           </div>
 

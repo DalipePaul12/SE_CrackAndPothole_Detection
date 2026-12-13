@@ -12,6 +12,7 @@ from app.core.security import decode_token, get_password_hash, verify_password
 from app.db.session import get_db
 from app.middleware.auth_middleware import get_current_user
 from app.middleware.rate_limiter import limiter
+from app.models.admin_settings import AdminSettings
 from app.models.enums import OTPPurpose, UserRole
 from app.models.user import User
 from app.schemas.auth import (
@@ -44,9 +45,7 @@ def _get_client_ip(request: Request) -> str:
 
 async def _load_admin_settings(db: AsyncSession):
     """Return the singleton AdminSettings row, or None if the table is empty."""
-    from sqlalchemy import select as _select
-    from app.models.admin_settings import AdminSettings
-    result = await db.execute(_select(AdminSettings).where(AdminSettings.id == 1))
+    result = await db.execute(select(AdminSettings).where(AdminSettings.id == 1))
     return result.scalar_one_or_none()
 
 
@@ -126,8 +125,12 @@ async def login(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(User).where(User.email == credentials.email))
-    user = result.scalar_one_or_none()
+    result = await db.execute(
+        select(User, AdminSettings)
+        .outerjoin(AdminSettings, AdminSettings.id == 1)
+        .where(User.email == credentials.email)
+    )
+    user, admin_cfg = result.one_or_none() or (None, None)
 
     if not user or not await run_in_threadpool(verify_password, credentials.password, user.hashed_password):
         logger.warning("Failed login attempt | email=%s | ip=%s", credentials.email, _get_client_ip(request))
@@ -143,7 +146,6 @@ async def login(
         )
 
     # ── Read security settings from DB ────────────────────────────────────────
-    admin_cfg   = await _load_admin_settings(db)
     require_2fa     = (admin_cfg.require_2fa     if admin_cfg else None)
     session_timeout = (admin_cfg.session_timeout if admin_cfg else None)
     # Default: require 2FA when the setting row is absent (safe-fail closed).
@@ -198,7 +200,7 @@ async def verify_login_otp(
     ip = _get_client_ip(request)
 
     try:
-        otp_valid = await auth_service.verify_otp(db, data.email, data.code, OTPPurpose.two_factor)
+        otp_valid = await auth_service.verify_otp(db, data.email, data.code, OTPPurpose.two_factor, commit=False)
         if not otp_valid:
             raise ValueError("OTP verification returned False")
     except ValueError as e:
@@ -242,7 +244,7 @@ async def verify_email_otp(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        await auth_service.verify_otp(db, data.email, data.code, OTPPurpose.email_verify)
+        await auth_service.verify_otp(db, data.email, data.code, OTPPurpose.email_verify, commit=False)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 

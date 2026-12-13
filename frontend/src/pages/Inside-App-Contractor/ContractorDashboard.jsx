@@ -262,7 +262,7 @@ export default function ContractorDashboard() {
         </div>
 
         {loading && (
-          <div className="c-dash-skeleton-list">
+          <div className="c-dash-skeleton-list" role="status" aria-label="Loading dashboard projects">
             {[1, 2, 3].map((i) => (
               <div key={i} className="c-dash-skeleton-row" />
             ))}

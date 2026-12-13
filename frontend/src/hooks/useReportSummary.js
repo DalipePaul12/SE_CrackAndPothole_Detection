@@ -9,14 +9,17 @@ export function useReportSummary(reportId) {
   const fetchSummary = async () => {
     setLoading(true);
     setError(null);
-    const { success, data, error: apiError } = await generateReportSummary(reportId);
-    if (success) {
-      setSummary(data.ai_summary ?? null);
-    } else {
-      setError(apiError);
+    try {
+      const { success, data, error: apiError } = await generateReportSummary(reportId);
+      if (!success || !data?.ai_summary) throw new Error(apiError || 'Could not generate a summary. Please try again.');
+      setSummary(data.ai_summary);
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-    return success;
   };
 
   return { summary, loading, error, fetchSummary };

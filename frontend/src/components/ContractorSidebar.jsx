@@ -1,5 +1,6 @@
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./ContractorSidebar.css";
+import "./SidebarLogout.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
@@ -146,7 +147,7 @@ function ContractorSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
         </button>
 
         <button
-          className="contractor-footer-btn contractor-logout-btn"
+          className="contractor-footer-btn sidebar-logout"
           onClick={() => setShowLogoutConfirm(true)}
           title={isCollapsed ? "Logout" : ""}
         >

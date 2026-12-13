@@ -297,7 +297,7 @@ export default function ContractorAssignedProjects() {
 
       {/* ── Loading skeletons ───────────────────────────────────────────── */}
       {loading && (
-        <div className="cap-skeleton-grid">
+        <div className="cap-skeleton-grid" role="status" aria-label="Loading assigned projects">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="cap-skeleton-card" />
           ))}

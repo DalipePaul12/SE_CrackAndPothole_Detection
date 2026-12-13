@@ -1409,14 +1409,18 @@ async def generate_summary(
         description=report.description,
     )
 
-    if summary:
-        report.ai_summary = summary
-        report.ai_summary_generated_at = datetime.now(timezone.utc)
-        await db.commit()
-        await db.refresh(report)
-        logger.info("Generated AI summary for report %d", report_id)
-    else:
-        logger.warning("Summary generation returned no result for report %d", report_id)
+    if not summary:
+        damage = (_enum_val(report.ai_damage_type) or "road damage").replace("_", " ").lower()
+        severity = _enum_val(report.ai_severity)
+        place = f" at {location}" if location != "Unknown location" else ""
+        summary = f"Report #{report.id} records {damage}{place}."
+        if severity:
+            summary += f" The recorded severity is {severity.replace('_', ' ').lower()}."
+
+    report.ai_summary = summary
+    report.ai_summary_generated_at = datetime.now(timezone.utc)
+    await db.commit()
+    report = await _fetch_report_or_404(db, report_id)
 
     response = ReportResponse.model_validate(report)
     response.upvote_count = await report_service.get_upvote_count(db, report.id)

@@ -6,6 +6,7 @@ from typing import Optional
 from uuid import UUID, uuid4
 
 import bcrypt
+from starlette.concurrency import run_in_threadpool
 from jose import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -245,7 +246,7 @@ async def create_otp(
     db_otp = OTP(
         user_id=user_id,
         email=email,
-        hashed_code=_hash_otp(code),
+        hashed_code=await run_in_threadpool(_hash_otp, code),
         purpose=purpose,
         expires_at=expires,
     )
@@ -268,7 +269,7 @@ async def verify_otp(
             OTP.email == email,
             OTP.purpose == purpose,
             OTP.is_used == False,  # noqa
-        ).order_by(OTP.created_at.desc())
+        ).order_by(OTP.created_at.desc()).with_for_update()
     )
 
     db_otp = result.scalar_one_or_none()
@@ -282,7 +283,7 @@ async def verify_otp(
     if db_otp.attempt_count >= settings.OTP_MAX_ATTEMPTS:
         raise ValueError("Too many attempts")
 
-    if not _verify_otp_code(code, db_otp.hashed_code):
+    if not await run_in_threadpool(_verify_otp_code, code, db_otp.hashed_code):
         db_otp.attempt_count += 1
         await db.commit()
 

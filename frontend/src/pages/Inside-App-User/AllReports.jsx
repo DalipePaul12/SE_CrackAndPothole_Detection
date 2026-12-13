@@ -222,7 +222,7 @@ function ReportModal({ report, onClose, isNearbyReview }) {
   return createPortal(
     <ReportDialog label="Report details" onClose={onClose}>
     <div
-      className="modal-overlay"
+      className="modal-overlay arm-report-overlay"
       onClick={onClose}
     >
       <div className={`modal-content arm-report-modal${isNearbyReview ? " arm-nearby-review" : ""}`}
@@ -677,7 +677,7 @@ function AllReports() {
     <div className="allreports-container">
       {reviewId && !review?.report && (
         <ReportDialog label="Nearby report preview" onClose={backToDuplicates}>
-          <div className="modal-overlay">
+          <div className="modal-overlay arm-report-overlay">
             <div className="modal-content arm-report-modal arm-review-state">
               <p role="status">{review ? "This report is no longer available" : "Loading report…"}</p>
               <button type="button" className="arm-review-back" onClick={backToDuplicates}>

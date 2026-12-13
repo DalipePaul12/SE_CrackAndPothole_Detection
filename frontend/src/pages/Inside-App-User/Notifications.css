@@ -922,13 +922,29 @@
   }
 
   .notif-card {
-    padding: 10px 12px 10px 14px;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon title title"
+      ". message message"
+      ". time actions";
+    align-items: center;
+    gap: 2px 8px;
+    padding: 8px 10px 3px;
   }
 
+  .notif-card-body { display: contents; }
+  .notif-card-top { grid-area: title; margin: 0; }
+  .notif-card-message { grid-area: message; margin: 0; }
+  .notif-card-time { grid-area: time; }
+  .notif-card-actions { grid-area: actions; gap: 0; }
+  .notif-action-btn { width: 44px; height: 44px; }
+  .notif-unread-dot { grid-area: icon; align-self: start; justify-self: end; }
+
   .notif-card-icon-wrap {
-    width: 30px;
-    height: 30px;
+    grid-area: icon;
+    width: 26px;
+    height: 26px;
   }
 
   .notif-card-title {
@@ -967,36 +983,9 @@
     font-size: 0.73rem;
   }
 
-  .notif-card {
-    padding: 9px 10px 9px 13px;
-    gap: 9px;
-  }
-
-  .notif-card-icon-wrap {
-    width: 28px;
-    height: 28px;
-  }
-
-  .notif-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .notif-card-actions {
-    grid-column: 2 / -1;
-    justify-content: flex-end;
-  }
-
   .notif-card-title {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .notif-action-btn {
-    width: 44px;
-    height: 44px;
-    padding: 4px;
   }
 
   .notif-empty-state {

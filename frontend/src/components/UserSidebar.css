@@ -450,12 +450,6 @@ body.dark {
   transform: translateX(16px);
 }
 
-/* ========== LOGOUT BUTTON ========== */
-.user-logout-btn:hover {
-  background: rgba(229, 57, 53, 0.15);
-  color: #ff8a80;
-}
-
 /* ========== UTILITY ========== */
 .hidden {
   opacity: 0;

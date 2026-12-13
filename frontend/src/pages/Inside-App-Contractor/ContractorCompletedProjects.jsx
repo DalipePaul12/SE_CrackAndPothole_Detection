@@ -243,7 +243,7 @@ export default function ContractorCompletedProjects() {
 
       {/* ── Loading skeletons ────────────────────────────────────────────── */}
       {loading && (
-        <div className="ccp-skeleton-grid">
+        <div className="ccp-skeleton-grid" role="status" aria-label="Loading completed projects">
           {[1, 2, 3].map((i) => (
             <div key={i} className="ccp-skeleton-card" />
           ))}

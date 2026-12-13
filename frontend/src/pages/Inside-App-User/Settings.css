@@ -45,8 +45,6 @@ body.dark {
   --st-shadow-md:      0 4px 12px rgba(0,0,0,0.35);
 }
 
-/* ── Reset / shell ─────────────────────────── */
-html, body { margin: 0; padding: 0; background: var(--st-bg); }
 
 
 

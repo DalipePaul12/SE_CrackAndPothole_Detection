@@ -158,12 +158,6 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
         throw new Error(res.error || "Registration failed."); 
       }
 
-      showModal(
-        "OTP Sent",
-        `A verification code has been sent to ${formData.email}.`,
-        "info",
-        () => setModal((m) => ({ ...m, show: false }))
-      );
       setStep(4);
     } catch (err) {
       const msg = extractErrorMessage(err) || "Registration failed. The email may already be in use.";
@@ -195,22 +189,14 @@ function SignUpPage({ isOpen, onClose, onSwitchToLogin }) {
 
       if (!res.success) throw new Error(res.error || "Verification failed.");
 
-      showModal(
-        "Account Created!",
-        "Your account has been verified. You can now log in.",
-        "success",
-        () => {
-          setModal((m) => ({ ...m, show: false }));
-          setStep(1);
-          setOtpKey(0);
-          setFormData({
-            full_name: "", email: "", password: "", confirmPassword: "",
-            city: "", barangay: "", street: "", otp: "",
-          });
-          onClose();
-          onSwitchToLogin();
-        }
-      );
+      setStep(1);
+      setOtpKey(0);
+      setFormData({
+        full_name: "", email: "", password: "", confirmPassword: "",
+        city: "", barangay: "", street: "", otp: "",
+      });
+      onClose();
+      onSwitchToLogin();
     } catch (err) {
       const msg = extractErrorMessage(err) || "Invalid or expired OTP. Please try again.";
       showModal("Verification Failed", msg, "warning", () => setModal((m) => ({ ...m, show: false })));
