@@ -1,6 +1,7 @@
 import asyncio
 import json
 from math import isfinite
+from typing import Literal
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -25,19 +26,25 @@ router = APIRouter(prefix="/directions", tags=["Directions"])
 class RouteOrigin(BaseModel):
     latitude: float = Field(ge=-90, le=90, allow_inf_nan=False, strict=True)
     longitude: float = Field(ge=-180, le=180, allow_inf_nan=False, strict=True)
+    mode: Literal["drive", "walk"] = "drive"
+
+    @property
+    def no_route_message(self):
+        travel = "walking" if self.mode == "walk" else "driving"
+        return f"No {travel} route was found for this starting point."
 
 
 def fetch_route(origin, destination, key):
     params = urlencode({
         "waypoints": f"{origin.latitude},{origin.longitude}|{destination[0]},{destination[1]}",
-        "mode": "drive",
+        "mode": origin.mode,
         "apiKey": key,
     })
     # The URL contains the GPS fix and key. Do not log the request or upstream exceptions.
     with urlopen(f"https://api.geoapify.com/v1/routing?{params}", timeout=8) as response:
         features = json.load(response)["features"]
     if not features:
-        raise HTTPException(404, "No driving route was found for this starting point.")
+        raise HTTPException(404, origin.no_route_message)
 
     feature = features[0]
     geometry = feature["geometry"]
@@ -60,7 +67,7 @@ def fetch_route(origin, destination, key):
         raise ValueError("Invalid route")
     if not all(-90 <= lat <= 90 and -180 <= lng <= 180 for lat, lng in points):
         raise ValueError("Invalid route points")
-    return {"points": points, "steps": steps, "distance": distance, "duration": duration}
+    return {"mode": origin.mode, "points": points, "steps": steps, "distance": distance, "duration": duration}
 
 
 async def route_for_report(report, origin):
@@ -78,7 +85,7 @@ async def route_for_report(report, origin):
         if exc.code == 429:
             raise HTTPException(429, "Directions are temporarily unavailable due to the routing limit.") from None
         if exc.code in (400, 404):
-            raise HTTPException(404, "No driving route was found for this starting point.") from None
+            raise HTTPException(404, origin.no_route_message) from None
         raise HTTPException(502, "The routing service is temporarily unavailable.") from None
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         raise HTTPException(502, "The routing service is temporarily unavailable.") from None

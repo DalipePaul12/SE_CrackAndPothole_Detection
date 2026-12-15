@@ -1,3 +1,6 @@
+/* Contain Leaflet's internal pane indices below the navigation controls. */
+.leaflet-container:has(> .report-route-overlay) > .leaflet-map-pane { z-index: 0; }
+
 .report-route-overlay {
   position: absolute;
   z-index: var(--z-drawer);
@@ -23,10 +26,10 @@
   font: 500 .85rem/1.45 system-ui, sans-serif;
 }
 
-.report-route-top { top: 12px; }
-.report-route-bottom { bottom: 24px; width: min(410px, calc(100% - 68px)); }
-.report-route-overlay--active .report-route-top { max-height: 40%; }
-.report-route-overlay--active .report-route-bottom { max-height: 44%; }
+.report-route-card.report-route-top { top: 12px; }
+.report-route-card.report-route-bottom { bottom: 24px; width: min(410px, calc(100% - 68px)); }
+.report-route-overlay--active .report-route-card.report-route-top { max-height: 40%; }
+.report-route-overlay--active .report-route-card.report-route-bottom { max-height: 44%; }
 
 .report-route-heading,
 .report-route-actions,
@@ -104,7 +107,7 @@
 
 @media (max-width: 480px) {
   .report-route-card { left: 8px; padding: 8px; }
-  .report-route-top { top: 8px; width: calc(100% - 16px); }
-  .report-route-bottom { width: calc(100% - 56px); }
+  .report-route-card.report-route-top { top: 8px; width: calc(100% - 16px); }
+  .report-route-card.report-route-bottom { width: calc(100% - 56px); }
   .report-route-card button { min-height: 44px; }
 }
