@@ -1,0 +1,400 @@
+.contractor-navigation {
+  --drive-paper: #fff;
+  --drive-ink: #17202c;
+  --drive-muted: #526070;
+  --drive-blue: #1562d4;
+  --drive-action: #115ac2;
+  --drive-tint: #e9f1ff;
+  --drive-green: #087451;
+  --drive-time: #007553;
+  --drive-rule: #dae1ea;
+  --drive-shadow: 0 2px 6px #102b5030, 0 5px 22px #102b5017;
+  --drive-width: 500px;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  isolation: isolate;
+}
+.contractor-navigation[data-theme="dark"] {
+  --drive-paper: #202731;
+  --drive-ink: #f5f8fd;
+  --drive-muted: #c0ccdb;
+  --drive-blue: #194888;
+  --drive-action: #a5ccff;
+  --drive-tint: #2b3e55;
+  --drive-green: #09563f;
+  --drive-time: #79e3bc;
+  --drive-rule: #415269;
+  --drive-shadow: 0 3px 18px #0006;
+}
+.contractor-navigation > .leaflet-container { height: 100%; background: var(--drive-paper); }
+.contractor-navigation .leaflet-tile-pane { filter: saturate(.63) brightness(1.03); }
+.contractor-navigation[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.8);
+}
+.contractor-navigation .report-route-line { filter: none; }
+.contractor-navigation .drive-duration {
+  color: var(--drive-action);
+  background: var(--drive-paper);
+  border: 1px solid var(--drive-action);
+  border-radius: 9px;
+  padding: 5px 10px;
+  box-shadow: 0 2px 5px #0e244a2e;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.drive-duration.leaflet-tooltip-left::before { border-left-color: var(--drive-action); }
+.drive-duration.leaflet-tooltip-right::before { border-right-color: var(--drive-action); }
+.contractor-navigation .report-route-overlay {
+  color: var(--drive-ink);
+  font: 500 14px/1.4 "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.contractor-navigation .report-route-overlay button,
+.drive-options a {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.contractor-navigation .report-route-overlay button:disabled { cursor: default; }
+.contractor-navigation .report-route-overlay button:enabled:hover,
+.drive-options a:hover { box-shadow: inset 0 0 0 60px #8595aa26; }
+.contractor-navigation .report-route-overlay :focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+.contractor-navigation .report-route-overlay svg { flex-shrink: 0; }
+
+/* Route overview and turn guidance share the same unobstructed map area. */
+.drive-header, .drive-dock {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: 100%;
+}
+.drive-header {
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px 6px;
+  color: #fff;
+  background: var(--drive-blue);
+  box-shadow: var(--drive-shadow);
+  pointer-events: auto;
+}
+.drive-endpoints { position: relative; flex: 1; min-width: 0; }
+.drive-endpoints::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 34px;
+  height: 16px;
+  border-left: 2px dotted #ffffffa6;
+}
+.drive-endpoints > div, .drive-endpoints > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+.contractor-navigation .drive-endpoints > button {
+  gap: 12px;
+  font-weight: 500;
+  justify-content: start;
+}
+.drive-endpoints span, .drive-endpoints strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.drive-endpoints span { flex: 1; text-align: left; }
+.drive-endpoints strong { font-weight: 700; }
+.drive-endpoints > div::before {
+  content: "";
+  position: absolute;
+  top: 44px;
+  left: 30px;
+  right: 0;
+  height: 1px;
+  background: #ffffff45;
+}
+.drive-overview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 4px;
+  padding-block: calc(2px + env(safe-area-inset-top)) 6px;
+}
+.drive-modes {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  margin-left: 10px;
+}
+.contractor-navigation .drive-modes button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.contractor-navigation .drive-modes button[aria-pressed="true"] {
+  color: var(--drive-action);
+  background: var(--drive-paper);
+  box-shadow: 0 2px 6px #0b224424;
+}
+.drive-guidance {
+  background: var(--drive-green);
+  padding: calc(14px + env(safe-area-inset-top)) 14px 16px 18px;
+  gap: 16px;
+}
+.drive-guidance > div { flex: 1; min-width: 0; }
+.drive-guidance strong, .drive-trip strong, .drive-summary strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.6px;
+  line-height: 1.28;
+}
+.drive-guidance span {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  max-height: 18dvh;
+  overflow-y: auto;
+}
+.contractor-navigation .drive-guidance button { background: #ffffff1f; max-width: 94px; }
+
+/* The small attribution row stays on the map, above the sheet. */
+.drive-dock { bottom: 0; }
+.drive-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--drive-paper);
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 6px;
+  border-radius: 0 6px 0 0;
+  pointer-events: auto;
+  margin-bottom: 3px;
+}
+.contractor-navigation .drive-attribution a { color: var(--drive-muted); }
+.drive-controls, .drive-estimate {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drive-controls {
+  right: max(14px, env(safe-area-inset-right));
+  flex-direction: column;
+}
+.drive-controls > button, .drive-zoom, .drive-estimate {
+  box-shadow: var(--drive-shadow);
+  border-radius: 24px;
+}
+.contractor-navigation .drive-controls button, .drive-estimate {
+  color: var(--drive-ink);
+  background: var(--drive-paper);
+  pointer-events: auto;
+}
+.drive-controls button { touch-action: manipulation; }
+.drive-compass { transform: rotate(var(--drive-north, 0deg)); }
+.drive-zoom { display: grid; overflow: hidden; background: var(--drive-paper); }
+.contractor-navigation .drive-zoom button { border-radius: 0; }
+.contractor-navigation .drive-zoom button + button { border-top: 1px solid var(--drive-rule); }
+.contractor-navigation .drive-controls .drive-center { color: var(--drive-action); }
+.drive-estimate {
+  left: max(12px, env(safe-area-inset-left));
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  pointer-events: none;
+}
+.drive-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  background: var(--drive-paper);
+  box-shadow: 0 -2px 14px #0c203d24;
+  border-radius: 22px 22px 0 0;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
+  margin-inline: auto;
+}
+.drive-sheet p {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0;
+  color: var(--drive-muted);
+  font-size: 13px;
+}
+.drive-sheet p[role="alert"] { color: var(--danger); }
+.drive-sheet p button { flex-shrink: 0; margin-left: auto; }
+.drive-summary, .drive-panel-heading, .drive-trip, .drive-nearby {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.drive-summary { flex-wrap: wrap; gap: 4px 12px; }
+.drive-summary strong, .drive-trip strong { color: var(--drive-time); }
+.drive-summary strong span { color: var(--drive-ink); font-size: 18px; font-weight: 600; }
+.drive-summary > span, .drive-trip span { color: var(--drive-muted); font-weight: 600; }
+.drive-report { color: var(--drive-muted); margin-top: 4px; }
+.drive-report span { text-transform: capitalize; }
+.drive-actions { display: flex; gap: 10px; margin-top: 14px; }
+.contractor-navigation .drive-actions button {
+  flex: 1;
+  background: var(--drive-tint);
+  color: var(--drive-action);
+  padding: 6px 12px;
+  font-size: 15px;
+  min-height: 46px;
+}
+.contractor-navigation .drive-actions .drive-primary { background: var(--drive-action); color: var(--drive-paper); }
+.contractor-navigation .drive-actions button:disabled {
+  background: var(--drive-rule);
+  color: var(--drive-muted);
+}
+.drive-trip { text-align: center; margin: -6px -4px; }
+.drive-trip > div { min-width: 0; overflow-wrap: anywhere; }
+.drive-trip strong { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.contractor-navigation .drive-trip .drive-open-steps {
+  padding: 0 12px;
+  color: var(--drive-action);
+  background: var(--drive-tint);
+}
+.drive-trip span { display: block; margin-top: 2px; }
+.contractor-navigation .drive-nearby {
+  color: var(--drive-ink);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--drive-rule);
+}
+.drive-nearby img { width: 58px; height: 58px; border-radius: 10px; object-fit: cover; }
+.drive-nearby span { flex: 1; text-transform: capitalize; }
+.drive-nearby small { display: block; color: var(--drive-muted); }
+.drive-nearby strong { color: var(--drive-action); }
+.drive-panel { margin-bottom: 14px; border-bottom: 1px solid var(--drive-rule); }
+.drive-panel-heading { font-size: 16px; }
+.drive-options, .drive-steps {
+  display: grid;
+  max-height: 30dvh;
+  overflow-y: auto;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.contractor-navigation .drive-options :is(a,button), .drive-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 10px 6px;
+  color: var(--drive-ink);
+}
+.drive-options svg, .drive-steps svg { color: var(--drive-action); width: 20px; }
+.drive-steps li + li { border-top: 1px solid var(--drive-rule); }
+.drive-steps small { white-space: nowrap; margin-left: auto; color: var(--drive-muted); }
+
+/* The teardrop tip anchors to the saved coordinates in either renderer. */
+.drive-pin { width: 30px; height: 36px; filter: drop-shadow(0 2px 2px #0004); }
+.contractor-navigation .drive-pin { cursor: pointer; pointer-events: auto; border: 0; background: transparent; padding: 0; }
+.contractor-navigation .drive-pin:focus-visible { outline: 3px solid var(--drive-action); }
+.contractor-navigation .drive-arrow, .contractor-navigation .drive-dot { pointer-events: none; }
+.drive-pin::before, .drive-pin::after { content: ""; position: absolute; }
+.drive-pin::before {
+  inset: 0 0 6px;
+  border-radius: 50% 50% 0 50%;
+  transform: rotate(45deg);
+  background: #e53935;
+  border: 2px solid #fff;
+}
+.drive-pin::after { inset: 10px auto auto 10px; width: 10px; height: 10px; background: #a51c20; border-radius: 50%; }
+.drive-dot, .drive-arrow {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #fff;
+  box-shadow: 0 2px 7px #10244852;
+}
+.drive-arrow span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #176dea;
+  clip-path: polygon(50% 6%, 90% 88%, 50% 72%, 10% 88%);
+}
+.drive-dot { width: 20px; height: 20px; background: #2175ee; }
+.drive-dot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--accuracy-size, 0);
+  height: var(--accuracy-size, 0);
+  border-radius: 50%;
+  background: #0962fa1a;
+  pointer-events: none;
+}
+
+@media (min-width: 680px) {
+  .drive-header, .drive-sheet { width: var(--drive-width); border-radius: 18px; }
+  .drive-header { top: 18px; }
+  .drive-sheet { box-shadow: var(--drive-shadow); }
+  .drive-dock { padding-bottom: 22px; }
+  .drive-attribution { position: absolute; bottom: 0; margin: 0; }
+  .drive-controls { bottom: 30px; right: max(16px, env(safe-area-inset-right)); }
+  .drive-estimate { left: 16px; }
+}
+@media (min-width: 900px) {
+  .drive-estimate { bottom: 30px; }
+}
+@media (max-height: 540px) and (max-width: 679px) {
+  .drive-controls { flex-direction: row; gap: 4px; }
+  .drive-zoom { display: flex; }
+  .contractor-navigation .drive-zoom button + button { border-top: 0; border-left: 1px solid var(--drive-rule); }
+  .drive-estimate { bottom: calc(100% + 64px); }
+}
+@media (max-height: 520px) {
+  .drive-header { top: 0; padding-block: 4px; }
+  .drive-overview { gap: 4px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .drive-endpoints { display: flex; gap: 14px; align-items: center; }
+  .drive-endpoints > button, .drive-endpoints > div { min-width: 0; }
+  .drive-endpoints::before, .drive-endpoints > div::before { display: none; }
+  .drive-modes { grid-column: auto; gap: 2px; margin-left: 4px; }
+  .contractor-navigation .drive-modes button { flex-direction: column; gap: 1px; font-size: 11px; padding: 0 6px; }
+  .drive-sheet { padding: 10px 16px; max-height: 47dvh; }
+  .drive-panel { margin-bottom: 8px; }
+  .drive-trip { margin-block: 0; }
+  .drive-summary strong, .drive-trip strong, .drive-guidance strong { font-size: 19px; }
+  .drive-actions { margin-top: 6px; }
+  .drive-report { display: none; }
+}
+@media (max-width: 380px) {
+  .drive-trip { gap: 4px; }
+  .drive-trip strong { font-size: 18px; gap: 4px; }
+  .drive-trip span { font-size: 12px; }
+}

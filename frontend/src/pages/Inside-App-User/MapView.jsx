@@ -5,7 +5,8 @@ import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import ReportDirectionsLayer from "../../components/ReportDirectionsLayer";
 import { useReportSwipeDismiss } from "../../hooks/useReportSwipeDismiss";
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { createPortal } from "react-dom";
 import "./MapView.css";
 import {
   MapContainer, TileLayer, Marker, Popup,
@@ -325,9 +326,11 @@ function ClusterLayer({ reports, onMarkerClick, onLightbox }) {
   const reportsRef     = useRef(reports);
   const onClickRef     = useRef(onMarkerClick);
   const onLightboxRef  = useRef(onLightbox);
-  reportsRef.current    = reports;
-  onClickRef.current    = onMarkerClick;
-  onLightboxRef.current = onLightbox;
+  useEffect(() => {
+    reportsRef.current = reports;
+    onClickRef.current = onMarkerClick;
+    onLightboxRef.current = onLightbox;
+  }, [reports, onMarkerClick, onLightbox]);
 
   useEffect(() => {
     groupRef.current = L.markerClusterGroup({
@@ -430,7 +433,8 @@ export default function MapView() {
   return <RoadDamageMap {...data} />;
 }
 
-export function RoadDamageMap({ reports, loading, error, refetch, contractor = false }) {
+export function RoadDamageMap({ reports, loading, error, refetch, contractor = false, showAll = true, onScopeChange }) {
+  const [params] = useSearchParams();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -493,8 +497,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
 
   const closePanel = useCallback(() => {
     setPanelOpen(false);
-    // Delay clearing selected so close animation plays fully
-    setTimeout(() => setSelected(null), 300);
+    setSelected(null);
   }, []);
 
   const swipeDismiss = useReportSwipeDismiss(closePanel);
@@ -510,6 +513,236 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
     setLightboxIsVideo(validItems[Math.max(0, Math.min(index, validItems.length - 1))].type === "video");
   }, []);
 
+  const navigating = contractor && /^\d+$/.test(params.get("directions"));
+  const assigned = contractor && selected?.projectId != null;
+  const details = selected && (
+    <>
+      <div className="mv-panel-header">
+        <h2 className="mv-panel-title">Report #{selected.id}</h2>
+        <button
+          className="mv-panel-close"
+          onClick={closePanel}
+          aria-label="Close details panel"
+        >
+          <X size={18} strokeWidth={2.5} />
+        </button>
+      </div>
+
+      <div className="mv-panel-body">
+        {assigned && !navigating && (
+          <div className="mv-project-actions">
+            <ReportDirectionsLink report={selected} projectId={selected.projectId}
+              className="mv-retry-btn" onClick={closePanel} />
+            <Link to={`/contractorpanel/projects/${selected.projectId}`}>View project</Link>
+          </div>
+        )}
+        {(() => {
+          const attachments = submissionMedia(selected);
+          const mediaCount = attachments.length;
+          const currentAttachment = attachments[mediaIndex % Math.max(mediaCount, 1)];
+          const currentUrl = currentAttachment ? resolveMediaUrl(currentAttachment.file_url) : getThumb(selected);
+          const currentIsVideo = currentAttachment?.media_type === "video";
+          const frameItems = (selected.frame_detections || [])
+            .filter((frame) => frame.image_url)
+            .map((frame) => ({
+              url: resolveMediaUrl(frame.image_url),
+              label: `${frame.damage_type || "Detection"} ${Math.round((frame.confidence || 0) * 100)}%`,
+              type: "image",
+            }));
+
+          return (
+            <>
+              {/* ── Evidence media ── */}
+              {hasSubmissionPhotos(selected) ? <ReportEvidence report={selected} showProof /> : currentUrl && (
+                <div className="mv-media-viewer">
+                  {currentIsVideo ? (
+                    <video
+                      key={`${selected.id}-${mediaIndex}`}
+                      src={currentUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="mv-panel-media"
+                    />
+                  ) : (
+                    <button
+                      className="mv-panel-image"
+                      onClick={() => openGallery(
+                        attachments.filter((attachment) => attachment.media_type !== "video").map((attachment) => ({
+                          url: resolveMediaUrl(attachment.file_url), type: "image",
+                        })),
+                        attachments.slice(0, mediaIndex + 1).filter((attachment) => attachment.media_type !== "video").length - 1
+                      )}
+                      aria-label="Expand photo"
+                    >
+                      <img src={currentUrl} alt="Report evidence" loading="lazy" />
+                      <span className="mv-panel-image-overlay"><Maximize2 size={20} color="#fff" /><span>Expand</span></span>
+                    </button>
+                  )}
+                  {mediaCount > 1 && !hasSubmissionPhotos(selected) && (
+                    <>
+                      <button className="mv-media-nav mv-media-nav--prev" onClick={() => setMediaIndex((i) => (i - 1 + mediaCount) % mediaCount)} aria-label="Previous media">‹</button>
+                      <button className="mv-media-nav mv-media-nav--next" onClick={() => setMediaIndex((i) => (i + 1) % mediaCount)} aria-label="Next media">›</button>
+                      <span className="mv-media-counter">{mediaIndex + 1} / {mediaCount}</span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {mediaCount > 1 && !hasSubmissionPhotos(selected) && (
+                <div className="mv-media-thumbs" aria-label="Report media">
+                  {attachments.map((attachment, index) => (
+                    <button key={`${attachment.file_url}-${index}`} type="button" className={`mv-media-thumb${index === mediaIndex ? " mv-media-thumb--active" : ""}`} onClick={() => setMediaIndex(index)} aria-label={`View media ${index + 1}`}>
+                      {attachment.media_type === "video" ? <video src={resolveMediaUrl(attachment.file_url)} muted playsInline /> : <img src={resolveMediaUrl(attachment.file_url)} alt="" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {frameItems.length > 0 && (
+                <section className="mv-frame-section">
+                  <h3>Detection Frames ({frameItems.length})</h3>
+                  <div className="mv-frame-grid">
+                    {frameItems.map((frame, index) => (
+                      <button key={`${frame.url}-${index}`} type="button" className="mv-frame-card" onClick={() => openGallery(frameItems, index)} aria-label={`View ${frame.label}`}>
+                        <img src={frame.url} alt={frame.label} loading="lazy" />
+                        <span>{frame.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          );
+        })()}
+
+        <div className="mv-panel-badges">
+          <span
+            className="mv-badge mv-badge--sev"
+            style={{
+              backgroundColor: getSevColor(selected.ai_severity) + "20",
+              color: getSevColor(selected.ai_severity),
+              border: `1px solid ${getSevColor(selected.ai_severity)}40`,
+            }}
+          >
+            {normSev(selected.ai_severity) === "critical"
+              ? "Critical"
+              : normSev(selected.ai_severity) === "non_critical"
+              ? "Non_Critical"
+              : "Unknown"}
+          </span>
+          <span
+            className="mv-badge mv-badge--status"
+            style={{
+              backgroundColor: getStatusColor(selected.status) + "20",
+              color: getStatusColor(selected.status),
+              border: `1px solid ${getStatusColor(selected.status)}40`,
+            }}
+          >
+            {assigned ? ({ pending: "Pending Acceptance", resolved: "Completed" }[selected.status]
+              ?? getStatusLabel(selected.status)) : getStatusLabel(selected.status)}
+          </span>
+        </div>
+
+        {/* ── Description (kept standalone — often multi-line) ── */}
+        <div className="mv-panel-section">
+          <h3>Description</h3>
+          <p>{selected.description || "No description provided."}</p>
+        </div>
+
+        {/* ── Info card — grouped rows with icons and dividers ── */}
+        <div className="mv-info-card">
+          <div className="mv-info-item">
+            <div className="mv-info-icon"><Navigation size={14} /></div>
+            <div className="mv-info-text">
+              <span className="mv-info-label">Location</span>
+              <span className="mv-info-value">{selected.barangay || "—"}</span>
+              <span className="mv-info-sub">
+                {parseFloat(selected.latitude).toFixed(6)}°,{" "}
+                {parseFloat(selected.longitude).toFixed(6)}°
+              </span>
+            </div>
+          </div>
+
+          <div className="mv-info-divider" />
+
+          <div className="mv-info-item">
+            <div className="mv-info-icon"><AlertTriangle size={14} /></div>
+            <div className="mv-info-text">
+              <span className="mv-info-label">Damage Type</span>
+              <span className="mv-info-value">
+                {selected.ai_damage_type
+                  ? selected.ai_damage_type
+                      .replace(/_/g, " ")
+                      .replace(/\b\w/g, (l) => l.toUpperCase())
+                  : "—"}
+              </span>
+            </div>
+          </div>
+
+          <div className="mv-info-divider" />
+
+          <div className="mv-info-item">
+            <div className="mv-info-icon"><Clock size={14} /></div>
+            <div className="mv-info-text">
+              <span className="mv-info-label">{assigned ? "Date Assigned" : "Date Reported"}</span>
+              <span className="mv-info-value">
+                {new Date(
+                  selected.created_at ?? selected.date_reported ?? 0
+                ).toLocaleString("en-PH", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  const gallery = lightbox && (
+    <Lightbox
+      src={lightboxItems.length ? lightboxItems[lightboxIndex]?.url : lightbox}
+      isVideo={lightboxItems.length ? lightboxItems[lightboxIndex]?.type === "video" : lightboxIsVideo}
+      onClose={() => { setLightbox(null); setLightboxIsVideo(false); setLightboxItems([]); }}
+      onNext={() => {
+        if (!lightboxItems.length) return;
+        const next = (lightboxIndex + 1) % lightboxItems.length;
+        setLightboxIndex(next); setLightbox(lightboxItems[next].url);
+      }}
+      onPrev={() => {
+        if (!lightboxItems.length) return;
+        const prev = (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length;
+        setLightboxIndex(prev); setLightbox(lightboxItems[prev].url);
+      }}
+      hasNavigation={lightboxItems.length > 1}
+      counter={lightboxItems.length > 1 ? `${lightboxIndex + 1} / ${lightboxItems.length}${lightboxItems[lightboxIndex]?.label ? ` — ${lightboxItems[lightboxIndex].label}` : ""}` : null}
+    />
+  );
+
+  // A single assignment can load independently of the project list and its filters.
+  if (navigating) {
+    return createPortal(
+      <div data-theme={theme} className="contractor-navigation">
+        <MapContainer center={CENTER} zoom={16} zoomControl={false} attributionControl={false}>
+          <TileLayer url={isDark ? TILES.street.dark : TILES.street.light} attribution={TILES.street.attr} />
+          <ReportDirectionsLayer contractor theme={theme} onReport={report => {
+            const project = safe.find(item => String(item.projectId) === params.get("directions"));
+            setSelected({ ...project, ...report, status: project?.status ?? report.status,
+              created_at: project?.created_at ?? report.created_at });
+            setMediaIndex(0);
+            setPanelOpen(true);
+          }} />
+        </MapContainer>
+        {panelOpen && <ReportDialog label="Report details" className="mv-pin-dialog mv-compact" onClose={closePanel}>
+          {details}
+        </ReportDialog>}
+        {gallery}
+      </div>, document.body
+    );
+  }
+
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (
     <div data-theme={theme} className="mv-shell">
@@ -523,7 +756,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
             </div>
             <div className="mv-title-group">
               <h1 className="mv-page-title">Road Damage Map</h1>
-              <span className="mv-subtitle">{contractor ? "Your assigned projects" : "Live reports — Malabon City"}</span>
+              <span className="mv-subtitle">{showAll ? "Live reports — Malabon City" : "Your assigned projects"}</span>
             </div>
           </div>
 
@@ -546,7 +779,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
             <div className="mv-pill mv-pill--green">
               <CheckCircle2 size={11} aria-hidden="true" />
               <strong>{counts.resolved}</strong>
-              <span className="mv-pill-label">{contractor ? "Completed" : "Resolved"}</span>
+              <span className="mv-pill-label">{showAll ? "Resolved" : "Completed"}</span>
             </div>
             <div className="mv-pill mv-pill--neutral">
               <BarChart2 size={11} aria-hidden="true" />
@@ -558,6 +791,23 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
 
         {/* ── Controls bar ── */}
         <div className="mv-controls">
+          {contractor && (
+            <div className="mv-seg-group mv-report-scope" role="group" aria-label="Reports to show">
+              {[false, true].map(all => (
+                <button key={String(all)} type="button" aria-pressed={showAll === all}
+                  className={`mv-seg-btn${showAll === all ? " mv-seg-btn--active" : ""}`}
+                  onClick={() => {
+                    if (showAll === all) return;
+                    closePanel();
+                    setFlyTarget(null);
+                    if (!all && ["verified", "declined"].includes(filterStatus)) setFilterStatus("all");
+                    onScopeChange(all);
+                  }}>
+                  {all ? "All reports" : "Assigned reports"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mv-controls-row">
             <div className="mv-search-wrap">
               <Search className="mv-search-icon" size={14} strokeWidth={2} aria-hidden="true" />
@@ -653,11 +903,11 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
                 <span>Status</span>
                 <select className="mv-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
                   <option value="all">All Status</option>
-                  <option value="pending">{contractor ? "Pending Acceptance" : "Pending"}</option>
-                  {!contractor && <option value="verified">Verified</option>}
+                  <option value="pending">{showAll ? "Pending" : "Pending Acceptance"}</option>
+                  {showAll && <option value="verified">Verified</option>}
                   <option value="in_progress">In Progress</option>
-                  <option value="resolved">{contractor ? "Completed" : "Resolved"}</option>
-                  {!contractor && <option value="declined">Declined</option>}
+                  <option value="resolved">{showAll ? "Resolved" : "Completed"}</option>
+                  {showAll && <option value="declined">Declined</option>}
                 </select>
               </label>
               <label className="mv-filter-label">
@@ -711,7 +961,6 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
                 className="mv-leaflet-instance"
               >
                 <TileLayer key={tileUrl} url={tileUrl} attribution={tile.attr} />
-                {contractor && <ReportDirectionsLayer contractor />}
                 <ZoomControl position="bottomright" />
                 <MapBootstrap panelOpen={panelOpen} />
                 <TileErrorHandler />
@@ -744,196 +993,12 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
               RIGHT-SIDE DETAIL PANEL
           ══════════════════════════════════════════════════════════════════ */}
           <aside
-            className={`mv-panel${panelOpen ? " mv-panel--open" : ""}`}
+            className={`mv-panel${contractor ? " mv-compact" : ""}${panelOpen ? " mv-panel--open" : ""}`}
             {...swipeDismiss}
             aria-label="Report details"
             aria-hidden={!panelOpen}
           >
-            {selected && (
-              <>
-                <div className="mv-panel-header">
-                  <h2 className="mv-panel-title">Report #{selected.id}</h2>
-                  <button
-                    className="mv-panel-close"
-                    onClick={closePanel}
-                    aria-label="Close details panel"
-                  >
-                    <X size={18} strokeWidth={2.5} />
-                  </button>
-                </div>
-
-                <div className="mv-panel-body">
-                  {contractor && (
-                    <div className="mv-project-actions">
-                      <ReportDirectionsLink report={selected} projectId={selected.projectId}
-                        className="mv-retry-btn" onClick={closePanel} />
-                      <Link to={`/contractorpanel/projects/${selected.projectId}`}>View project</Link>
-                    </div>
-                  )}
-                  {(() => {
-                    const attachments = submissionMedia(selected);
-                    const mediaCount = attachments.length;
-                    const currentAttachment = attachments[mediaIndex % Math.max(mediaCount, 1)];
-                    const currentUrl = currentAttachment ? resolveMediaUrl(currentAttachment.file_url) : getThumb(selected);
-                    const currentIsVideo = currentAttachment?.media_type === "video";
-                    const frameItems = (selected.frame_detections || [])
-                      .filter((frame) => frame.image_url)
-                      .map((frame) => ({
-                        url: resolveMediaUrl(frame.image_url),
-                        label: `${frame.damage_type || "Detection"} ${Math.round((frame.confidence || 0) * 100)}%`,
-                        type: "image",
-                      }));
-
-                    return (
-                      <>
-                        {/* ── Evidence media ── */}
-                        {hasSubmissionPhotos(selected) ? <ReportEvidence report={selected} showProof /> : currentUrl && (
-                          <div className="mv-media-viewer">
-                            {currentIsVideo ? (
-                              <video
-                                key={`${selected.id}-${mediaIndex}`}
-                                src={currentUrl}
-                                controls
-                                playsInline
-                                preload="metadata"
-                                className="mv-panel-media"
-                              />
-                            ) : (
-                              <button
-                                className="mv-panel-image"
-                                onClick={() => openGallery(
-                                  attachments.filter((attachment) => attachment.media_type !== "video").map((attachment) => ({
-                                    url: resolveMediaUrl(attachment.file_url), type: "image",
-                                  })),
-                                  attachments.slice(0, mediaIndex + 1).filter((attachment) => attachment.media_type !== "video").length - 1
-                                )}
-                                aria-label="Expand photo"
-                              >
-                                <img src={currentUrl} alt="Report evidence" loading="lazy" />
-                                <span className="mv-panel-image-overlay"><Maximize2 size={20} color="#fff" /><span>Expand</span></span>
-                              </button>
-                            )}
-                            {mediaCount > 1 && !hasSubmissionPhotos(selected) && (
-                              <>
-                                <button className="mv-media-nav mv-media-nav--prev" onClick={() => setMediaIndex((i) => (i - 1 + mediaCount) % mediaCount)} aria-label="Previous media">‹</button>
-                                <button className="mv-media-nav mv-media-nav--next" onClick={() => setMediaIndex((i) => (i + 1) % mediaCount)} aria-label="Next media">›</button>
-                                <span className="mv-media-counter">{mediaIndex + 1} / {mediaCount}</span>
-                              </>
-                            )}
-                          </div>
-                        )}
-
-                        {mediaCount > 1 && !hasSubmissionPhotos(selected) && (
-                          <div className="mv-media-thumbs" aria-label="Report media">
-                            {attachments.map((attachment, index) => (
-                              <button key={`${attachment.file_url}-${index}`} type="button" className={`mv-media-thumb${index === mediaIndex ? " mv-media-thumb--active" : ""}`} onClick={() => setMediaIndex(index)} aria-label={`View media ${index + 1}`}>
-                                {attachment.media_type === "video" ? <video src={resolveMediaUrl(attachment.file_url)} muted playsInline /> : <img src={resolveMediaUrl(attachment.file_url)} alt="" />}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {frameItems.length > 0 && (
-                          <section className="mv-frame-section">
-                            <h3>Detection Frames ({frameItems.length})</h3>
-                            <div className="mv-frame-grid">
-                              {frameItems.map((frame, index) => (
-                                <button key={`${frame.url}-${index}`} type="button" className="mv-frame-card" onClick={() => openGallery(frameItems, index)} aria-label={`View ${frame.label}`}>
-                                  <img src={frame.url} alt={frame.label} loading="lazy" />
-                                  <span>{frame.label}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </section>
-                        )}
-                      </>
-                    );
-                  })()}
-
-                  <div className="mv-panel-badges">
-                    <span
-                      className="mv-badge mv-badge--sev"
-                      style={{
-                        backgroundColor: getSevColor(selected.ai_severity) + "20",
-                        color: getSevColor(selected.ai_severity),
-                        border: `1px solid ${getSevColor(selected.ai_severity)}40`,
-                      }}
-                    >
-                      {normSev(selected.ai_severity) === "critical"
-                        ? "Critical"
-                        : normSev(selected.ai_severity) === "non_critical"
-                        ? "Non_Critical"
-                        : "Unknown"}
-                    </span>
-                    <span
-                      className="mv-badge mv-badge--status"
-                      style={{
-                        backgroundColor: getStatusColor(selected.status) + "20",
-                        color: getStatusColor(selected.status),
-                        border: `1px solid ${getStatusColor(selected.status)}40`,
-                      }}
-                    >
-                      {contractor ? ({ pending: "Pending Acceptance", resolved: "Completed" }[selected.status]
-                        ?? getStatusLabel(selected.status)) : getStatusLabel(selected.status)}
-                    </span>
-                  </div>
-
-                  {/* ── Description (kept standalone — often multi-line) ── */}
-                  <div className="mv-panel-section">
-                    <h3>Description</h3>
-                    <p>{selected.description || "No description provided."}</p>
-                  </div>
-
-                  {/* ── Info card — grouped rows with icons and dividers ── */}
-                  <div className="mv-info-card">
-                    <div className="mv-info-item">
-                      <div className="mv-info-icon"><Navigation size={14} /></div>
-                      <div className="mv-info-text">
-                        <span className="mv-info-label">Location</span>
-                        <span className="mv-info-value">{selected.barangay || "—"}</span>
-                        <span className="mv-info-sub">
-                          {parseFloat(selected.latitude).toFixed(6)}°,{" "}
-                          {parseFloat(selected.longitude).toFixed(6)}°
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mv-info-divider" />
-
-                    <div className="mv-info-item">
-                      <div className="mv-info-icon"><AlertTriangle size={14} /></div>
-                      <div className="mv-info-text">
-                        <span className="mv-info-label">Damage Type</span>
-                        <span className="mv-info-value">
-                          {selected.ai_damage_type
-                            ? selected.ai_damage_type
-                                .replace(/_/g, " ")
-                                .replace(/\b\w/g, (l) => l.toUpperCase())
-                            : "—"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mv-info-divider" />
-
-                    <div className="mv-info-item">
-                      <div className="mv-info-icon"><Clock size={14} /></div>
-                      <div className="mv-info-text">
-                        <span className="mv-info-label">{contractor ? "Date Assigned" : "Date Reported"}</span>
-                        <span className="mv-info-value">
-                          {new Date(
-                            selected.created_at ?? selected.date_reported ?? 0
-                          ).toLocaleString("en-PH", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
+            {details}
           </aside>
         </div>
 
@@ -942,7 +1007,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
           <div className="mv-strip-label">Reports</div>
           <div className="mv-strip-scroll">
             {filtered.length === 0 ? (
-              <span className="mv-strip-empty">{contractor ? "No assigned project pins match your filters" : "No reports match your filters"}</span>
+              <span className="mv-strip-empty">No reports match your filters</span>
             ) : (
               filtered.map((r) => {
                 return (
@@ -992,25 +1057,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
       </div>
 
       {/* Lightbox (full-screen media viewer) */}
-      {lightbox && (
-        <Lightbox
-          src={lightboxItems.length ? lightboxItems[lightboxIndex]?.url : lightbox}
-          isVideo={lightboxItems.length ? lightboxItems[lightboxIndex]?.type === "video" : lightboxIsVideo}
-          onClose={() => { setLightbox(null); setLightboxIsVideo(false); setLightboxItems([]); }}
-          onNext={() => {
-            if (!lightboxItems.length) return;
-            const next = (lightboxIndex + 1) % lightboxItems.length;
-            setLightboxIndex(next); setLightbox(lightboxItems[next].url);
-          }}
-          onPrev={() => {
-            if (!lightboxItems.length) return;
-            const prev = (lightboxIndex - 1 + lightboxItems.length) % lightboxItems.length;
-            setLightboxIndex(prev); setLightbox(lightboxItems[prev].url);
-          }}
-          hasNavigation={lightboxItems.length > 1}
-          counter={lightboxItems.length > 1 ? `${lightboxIndex + 1} / ${lightboxItems.length}${lightboxItems[lightboxIndex]?.label ? ` — ${lightboxItems[lightboxIndex].label}` : ""}` : null}
-        />
-      )}
+      {gallery}
     </div>
   );
 }

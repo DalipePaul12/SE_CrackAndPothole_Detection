@@ -347,6 +347,12 @@
   transition: background 0.15s, color 0.15s, border-color 0.3s;
 }
 .mv-seg-btn:last-child  { border-right: none; }
+.mv-report-scope { width: fit-content; margin: 8px 24px 0; }
+.mv-report-scope .mv-seg-btn { min-height: 36px; justify-content: center; font-size: 13px; }
+@media (max-width: 768px) {
+  .mv-report-scope { width: auto; margin-inline: 12px; }
+  .mv-report-scope .mv-seg-btn { flex: 1; min-height: 40px; padding-inline: 6px; }
+}
 .mv-seg-btn--active     { background: var(--mv-primary); color: #fff; }
 .mv-seg-btn:hover:not(.mv-seg-btn--active) {
   background: var(--mv-primary-subtle);
@@ -1470,3 +1476,43 @@
 .mv-popup-thumb { height: 112px; --evidence-play-size: 26px; }
 .mv-popup-thumb :is(img, video) { height: 100%; }
 .mv-popup-wrap .leaflet-popup-content { max-width: calc(100vw - 46px); }
+
+.mv-pin-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(360px, 100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--mv-surface);
+  color: var(--mv-text);
+  border: 1px solid var(--mv-border);
+  border-radius: 16px;
+  box-shadow: 0 10px 36px #0004;
+}
+.mv-pin-dialog::backdrop { background: #06161166; }
+.mv-compact { --evidence-media-height: clamp(94px, 19dvh, 152px); }
+.mv-compact .mv-panel-header { padding: 3px 10px 3px 14px; }
+.mv-compact .mv-panel-close { width: 38px; height: 38px; justify-content: center; }
+.mv-compact .mv-panel-body { padding: 9px 12px 12px; gap: 8px; overflow-wrap: anywhere; }
+.mv-compact .mv-panel-body > * { flex-shrink: 0; }
+.mv-compact .mv-panel-media, .mv-compact .mv-panel-image img {
+  height: var(--evidence-media-height);
+  object-fit: contain;
+}
+.mv-compact .mv-panel-section { gap: 2px; }
+.mv-compact .mv-panel-section p { margin: 0; line-height: 1.35; font-size: 13px; }
+.mv-compact .mv-info-card { display: grid; grid-template-columns: 2fr 3fr; }
+.mv-compact .mv-info-item { padding: 7px 9px; gap: 8px; align-items: center; }
+.mv-compact .mv-info-item:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--mv-border); }
+.mv-compact .mv-info-item:last-child { border-left: 1px solid var(--mv-border); }
+.mv-compact .mv-info-divider, .mv-compact .mv-info-item:not(:first-child) .mv-info-icon { display: none; }
+.mv-compact .mv-info-value { line-height: 1.25; font-size: 12px; }
+.mv-compact .mv-project-actions { font-size: 13px; }
+.mv-compact .mv-frame-section { order: 1; }
+@media (max-width: 768px) {
+  .mv-panel.mv-compact::before { display: none; }
+  .mv-panel.mv-compact { --evidence-media-height: clamp(84px, 17dvh, 140px); }
+}

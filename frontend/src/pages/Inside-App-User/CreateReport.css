@@ -3398,6 +3398,10 @@ body.dark .offline-toast--warning {
    collisions, hint pinned near the top instead of the bottom
 ══════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
+  .snap-modal > .draft-actions {
+    display: none;
+  }
+
   /* Guidance hint sits right under the status pill, never near controls */
   .guidance-text {
     top: 56px;
