@@ -1,3 +1,8 @@
+# Leave empty to inherit the current Cloud Run binding. Only set this to a
+# numeric version after provisioning the secret and granting runtime access.
+substitutions:
+  _GEOAPIFY_SECRET_VERSION: ''
+
 steps:
   - name: 'gcr.io/cloud-builders/docker'
     args:
@@ -13,8 +18,18 @@ steps:
       - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/dalipepaul12-se_crackandpothole_detection/snap2fix-backend:$COMMIT_SHA'
 
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
-    entrypoint: gcloud
+    entrypoint: bash
+    env:
+      - 'ROUTING_VERSION=${_GEOAPIFY_SECRET_VERSION}'
     args:
+      - '-ceu'
+      - |
+        if [[ -n "$$ROUTING_VERSION" ]]; then
+          [[ "$$ROUTING_VERSION" =~ ^[1-9][0-9]*$ ]] || { echo "Expected a numeric routing secret version" >&2; exit 1; }
+          set -- "$$@" "--update-secrets=GEOAPIFY_ROUTING_KEY=GEOAPIFY_ROUTING_KEY:$$ROUTING_VERSION"
+        fi
+        exec gcloud "$$@"
+      - 'deploy-backend'
       - 'run'
       - 'deploy'
       - 'snap2fix-backend'

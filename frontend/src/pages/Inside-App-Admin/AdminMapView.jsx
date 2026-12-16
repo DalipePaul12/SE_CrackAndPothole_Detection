@@ -1,7 +1,8 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
-import { useReportSwipeDismiss } from "../../hooks/useReportSwipeDismiss";
+import MapReportPanel, { MapReportHeader, MapReportInfo } from "../../components/MapReportPanel";
 import { getReportsUrl } from "../../api/reports";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
@@ -26,7 +27,7 @@ import {
   ScanSearch, Layers, X, Check, AlertTriangle, Wrench, Clock,
   Download, MapPin, User, Calendar, Cpu, Square, ZoomIn, Upload, CircleDot,
   ChevronRight, ChevronLeft, Flame, Map, BarChart2, SlidersHorizontal, ChevronDown,
-  Search, Navigation, ImageOff, Eye, CheckCircle2, Circle as CircleIcon,
+  Search, ImageOff, Eye, CheckCircle2, Circle as CircleIcon,
   Maximize2,
 } from "lucide-react";
 
@@ -838,7 +839,6 @@ function AdminMapView() {
   }, []);
 
   const openLightbox  = (items, startIndex = 0) => { setLightboxItems(items); setLightboxIndex(startIndex); };
-  const swipeDismiss = useReportSwipeDismiss(closePanel);
   const closeLightbox = () => { setLightboxItems([]); setLightboxIndex(0); };
   const lightboxNext  = () => setLightboxIndex((i) => (i + 1) % lightboxItems.length);
   const lightboxPrev  = () => setLightboxIndex((i) => (i - 1 + lightboxItems.length) % lightboxItems.length);
@@ -860,11 +860,6 @@ function AdminMapView() {
       severity: r.ai_severity      ?? r.severity    ?? "Unknown",
       location: r.location_address ?? r.barangay    ?? "Unknown location",
       status:   (r.status ?? "pending").toLowerCase(),
-      conf:     r.ai_confidence != null ? `${Math.round(r.ai_confidence * 100)}%` : null,
-      date:     r.created_at
-                  ? new Date(r.created_at).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })
-                  : "—",
-      user:     r.owner?.full_name ?? "—",
     };
   }
 
@@ -932,11 +927,11 @@ function AdminMapView() {
             <div className="amv-controls-row">
               <div className="amv-search-wrap">
                 <Search className="amv-search-icon" size={14} />
-                <input
+                <ReportSearchInput
                   className="amv-search"
                   placeholder="Search barangay, ID…"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onSearch={setSearch}
                   aria-label="Search reports"
                 />
                 {search && (
@@ -1124,8 +1119,9 @@ function AdminMapView() {
               )}
             </div>
 
-            <aside className={`amv-panel${panelOpen ? " amv-panel--open" : ""}`} aria-label="Report details" {...swipeDismiss}>
-              <div className="amv-panel-drag" aria-hidden="true" />
+            <MapReportPanel open={panelOpen} onClose={closePanel}
+              className={`amv-panel${panelOpen ? " amv-panel--open" : ""}`}>
+              {selectedReport && <MapReportHeader id={selectedReport.id} onClose={closePanel} />}
 
               {selectedReport && (() => {
                 const pin = getReportPin(selectedReport);
@@ -1142,7 +1138,7 @@ function AdminMapView() {
                       <video
                         src={imgSrc}
                         controls
-                        style={{ width: "100%", height: 178, objectFit: "cover", display: "block" }}
+                        playsInline preload="metadata"
                       />
                       <button
                         className="amv-photo-replace"
@@ -1171,7 +1167,7 @@ function AdminMapView() {
                             key={mediaIndex}
                             src={currentUrl}
                             controls
-                            style={{ width: "100%", height: 178, objectFit: "cover", display: "block" }}
+                            playsInline preload="metadata"
                           />
                         </div>
                       ) : (
@@ -1233,14 +1229,19 @@ function AdminMapView() {
                 }
 
                 return (
-                  <>
-                    <div className="amv-panel-head">
-                      <div>
-                        <h2 className="amv-panel-id">Report #{selectedReport.id}</h2>
-                        <p className="amv-panel-loc">{d.location}</p>
-                      </div>
-                      <button className="amv-panel-close" onClick={closePanel} aria-label="Close panel">
-                        <X size={15} strokeWidth={2.5} />
+                  <div className="map-report-body">
+                    <div className="map-report-actions">
+                      <ReportDirectionsLink report={selectedReport} className="map-report-directions" onClick={closePanel} />
+                      <button
+                        type="button"
+                        disabled={!pin}
+                        onClick={() => {
+                          setFlyTo(pin);
+                          if (window.matchMedia("(max-width: 1023px)").matches) closePanel();
+                        }}
+                      >
+                        <MapPin size={16} aria-hidden="true" />
+                        Fly to location
                       </button>
                     </div>
 
@@ -1266,7 +1267,7 @@ function AdminMapView() {
                     )}
 
                     {selectedReport.frame_detections?.length > 0 && (
-                      <div style={{ padding: "10px 14px 0" }}>
+                      <div className="amv-detection-frames">
                         <p style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 6px" }}>
                           Detection Frames ({selectedReport.frame_detections.length})
                         </p>
@@ -1301,48 +1302,16 @@ function AdminMapView() {
                       </div>
                     )}
 
-                    <div className="amv-panel-badges">
-                      <span
-                        className="amv-sev-chip"
-                        style={{ background: sevCfg.color + "18", color: sevCfg.color, borderColor: sevCfg.color + "40" }}
-                      >
-                        {sevCfg.label.toUpperCase()}
+                    <div className="map-report-badges">
+                      <span style={{ "--badge-color": sevCfg.color }}>
+                        {sevCfg.label.replaceAll("_", "-")}
                       </span>
-                      <span
-                        className="amv-status-chip"
-                        style={{ background: stCfg.color + "18", color: stCfg.color, borderColor: stCfg.color + "40" }}
-                      >
+                      <span style={{ "--badge-color": stCfg.color }}>
                         {stCfg.label}
                       </span>
                     </div>
 
-                    <div className="amv-panel-info">
-                      {[
-                        ["Damage Type", d.type],
-                        ["Reporter",    d.user ?? "—"],
-                        ["Barangay",    selectedReport.barangay ?? "—"],
-                        ["Coordinates", pin?.map((coordinate) => coordinate.toFixed(5)).join(", ") ?? "—"],
-                        ["Submitted",   d.date],
-                        ...(d.conf ? [["ML Confidence", d.conf]] : []),
-                      ].map(([label, value]) => (
-                        <div className="amv-info-row" key={label}>
-                          <span className="amv-info-label">{label}</span>
-                          <span className="amv-info-value">{value}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="amv-panel-actions">
-                      <button
-                        className="amv-fly-btn"
-                        disabled={!pin}
-                        onClick={() => setFlyTo(pin)}
-                      >
-                        <Navigation size={14} strokeWidth={2.2} />
-                        Fly to Location
-                      </button>
-                      <ReportDirectionsLink report={selectedReport} className="amv-fly-btn" onClick={closePanel} />
-                    </div>
+                    <MapReportInfo report={selectedReport} admin />
 
                     <div className="amv-admin-actions">
                       <p className="amv-admin-actions-title">Admin Actions</p>
@@ -1386,10 +1355,10 @@ function AdminMapView() {
                       )}
                       {actionLoading && <div className="amv-action-loading">Updating…</div>}
                     </div>
-                  </>
+                  </div>
                 );
               })()}
-            </aside>
+            </MapReportPanel>
           </div>
 
           <ReportStrip reports={filteredReports} onSelect={openPanel} />

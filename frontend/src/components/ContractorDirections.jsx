@@ -103,8 +103,8 @@ export default function ContractorDirections({
     if (loading) return `Calculating ${travel.toLowerCase()} route…`;
     if (mode === "preview") return "Manual preview · Use your location to start.";
     if (!gpsAvailable) return window.isSecureContext ? "GPS is unavailable in this browser." : "GPS requires HTTPS.";
-    if (gpsLost) return "GPS unavailable. Reconnecting…";
-    if (weak) return `Approximate location · ±${accuracy} m`;
+    if (gpsLost) return "Reconnecting to GPS. Check location services or edit the starting point for a preview.";
+    if (weak) return `Approximate location (±${accuracy} m). Waiting for a stronger GPS signal.`;
     if (accuracy == null) return "Finding your location…";
     return null;
   }
@@ -118,7 +118,7 @@ export default function ContractorDirections({
   const guidance = arrived ? "At the report" : nearby ? formatDistance(distance) + " to pin"
     : gpsLost ? "GPS lost" : weak ? `GPS ±${accuracy} m` : loading ? "Updating route…" : routeError ? "Route unavailable"
     : turn && formatDistance(turn.distance);
-  const instruction = nearby ? address : approximate && !loading
+  const instruction = nearby ? address : routeError ? "Live turns paused" : approximate && !loading
     ? `Use Steps for now. Live turns resume at ±${GPS_MAX_ACCURACY} m or better.`
     : turn?.text || "Checking your route";
 

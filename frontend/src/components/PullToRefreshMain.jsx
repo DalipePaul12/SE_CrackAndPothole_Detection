@@ -6,7 +6,7 @@ const threshold = 90;
 
 function canPull(target) {
   if (!window.matchMedia(compactView).matches || document.querySelector("dialog[open], [aria-modal='true']")) return false;
-  if (target.closest(".leaflet-container, .maplibregl-map, input, textarea, select, [contenteditable='true']")) return false;
+  if (target.closest(".leaflet-container, .maplibregl-map, .map-report-panel, input, textarea, select, [contenteditable='true']")) return false;
   for (let node = target; node; node = node.parentElement) {
     if (node.scrollTop > 1) return false;
   }

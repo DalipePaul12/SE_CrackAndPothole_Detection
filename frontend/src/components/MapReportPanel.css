@@ -1,0 +1,161 @@
+.map-report-backdrop { display: none; }
+
+.map-report-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 16px;
+  background: var(--map-report-inset);
+  border-bottom: 1px solid var(--border);
+}
+.map-report-header h2 {
+  margin: 0;
+  color: var(--text);
+  font: 700 1rem/1.3 "JetBrains Mono", monospace;
+}
+.map-report-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--subtext);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-report-close:is(:hover, :active) { color: var(--text); }
+.map-report-close:focus-visible { outline: 2px solid var(--primary); outline-offset: -6px; }
+
+.map-report-panel, .mv-pin-dialog {
+  --map-report-inset: color-mix(in srgb, var(--card) 65%, var(--bg-secondary));
+}
+.map-report-body {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding: 12px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.map-report-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.map-report-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  color: var(--primary);
+  background: var(--primary-subtle);
+  font: 600 0.875rem/1.25 "Outfit", sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.map-report-actions svg { flex: none; width: 16px; height: 16px; }
+.map-report-actions :is(a, button):is(:hover, :active) { background: var(--primary-subtle2); }
+.map-report-actions .map-report-directions { background: var(--primary); color: var(--text-inverse); }
+.map-report-actions .map-report-directions:is(:hover, :active) { background: var(--primary-light); }
+.map-report-actions :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.map-report-actions :disabled { opacity: 0.5; cursor: not-allowed; }
+.map-report-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.map-report-badges span {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.12rem 0.44rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: color-mix(in srgb, var(--badge-color) 12.5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--badge-color) 25%, transparent);
+  color: color-mix(in srgb, var(--badge-color) 40%, var(--text));
+}
+.map-report-description h3, .map-report-info dt {
+  color: var(--subtext);
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.map-report-description p {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.map-report-info {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.map-report-info > div { padding: 7px 9px; background: var(--map-report-inset); }
+.map-report-info dd { margin: 2px 0 0; font-size: 0.78rem; font-weight: 600; line-height: 1.3; color: var(--text); }
+.map-report-info .map-report-location { grid-column: 1 / -1; position: relative; padding-left: 46px; }
+.map-report-location svg {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  box-sizing: content-box;
+  padding: 7px;
+  color: var(--primary);
+  background: var(--primary-subtle);
+  border-radius: 10px;
+}
+.map-report-location span {
+  display: block;
+  margin-top: 3px;
+  color: var(--subtext);
+  font: 400 0.68rem/1.4 "JetBrains Mono", monospace;
+}
+
+@media (max-width: 1023px) {
+  :is(.mv-root, .amv-root):has(.map-report-panel[aria-hidden="false"])
+    > :is(.mv-topbar, .mv-controls, .mv-strip, .amv-topbar, .amv-controls, .amv-strip) { display: none; }
+  :is(.mv-map-wrap--panel, .amv-map-wrap--panel) { isolation: isolate; }
+  :is(.mv-map-wrap--panel, .amv-map-wrap--panel) .leaflet-control-container { display: none; }
+  .map-report-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: #06161166;
+  }
+  .map-report-panel[aria-hidden="true"] { visibility: hidden; }
+  .map-report-panel[aria-hidden="false"] {
+    --evidence-media-height: clamp(90px, 17dvh, 148px);
+    position: absolute;
+    inset: auto 12px 0;
+    width: min(460px, 100% - 24px);
+    height: auto;
+    max-height: calc(100% - 16px);
+    margin-inline: auto;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-lg);
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+  }
+}
+@media (max-width: 359px) {
+  .map-report-actions :is(a, button) { font-size: 0.8125rem; gap: 4px; }
+}

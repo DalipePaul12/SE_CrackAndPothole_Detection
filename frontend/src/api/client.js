@@ -175,7 +175,7 @@ console.log(">>> FETCH", `${BASE_URL}${API_PREFIX}${endpoint}`, "token:", token 
     if (err.name === "AbortError") {
       return { success: false, data: null, error: "Request timed out. Please try again." };
     }
-    return { success: false, data: null, error: "Network error. Check that the backend is running." };
+    return { success: false, data: null, status: 0, error: "Network error. Check that the backend is running." };
   } finally {
     clearTimeout(timeout);
   }
