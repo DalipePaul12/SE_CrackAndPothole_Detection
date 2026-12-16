@@ -1,3 +1,4 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import { ResidentRepairs } from "../../components/RepairTracking";
 import RefreshButton from "../../components/RefreshButton";
 import ReportDialog from "../../components/ReportDialog";
@@ -1200,7 +1201,6 @@ function MySubmissions() {
   const [selectedReport, setSelectedReport] = useState(null);
   const [initialTab,     setInitialTab]     = useState("details");
   const [viewMode, setViewMode]         = useState("list");
-  const searchRef = useRef(null);
 
   const { reports, loading, error, page, setPage, total, refetch } = useReports({
     mine: true
@@ -1337,13 +1337,12 @@ function MySubmissions() {
             <div className="sub-search-sort-row">
               <div className="sub-search-wrapper">
                 <Search size={16} className="sub-search-icon" aria-hidden="true" />
-                <input
-                  ref={searchRef}
+                <ReportSearchInput
                   type="text"
                   className="sub-search-input"
                   placeholder="Search by ID, location, or type..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onSearch={setSearch}
                   aria-label="Search reports"
                 />
                 {search && (

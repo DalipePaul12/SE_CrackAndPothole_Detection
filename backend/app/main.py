@@ -42,6 +42,8 @@ from app.routers import comments, ws
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting %s [%s]", settings.PROJECT_NAME, settings.ENVIRONMENT)
+    if not settings.GEOAPIFY_ROUTING_KEY.strip():
+        logger.warning("GEOAPIFY_ROUTING_KEY is missing or blank. Directions are unavailable.")
 
     app.state.models_ready = False
     app.state.models_error = None

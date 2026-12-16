@@ -1,3 +1,4 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import RefreshButton from "../../components/RefreshButton";
 import ReportEvidence, { hasSubmissionEvidence, ReportDamageBadges, submissionMedia } from "../../components/ReportEvidence";
 import ReportDialog from "../../components/ReportDialog";
@@ -698,12 +699,12 @@ function AllReports() {
         <div className="allreports-search-row">
           <div className="allreports-search-wrap">
             <Search size={14} className="allreports-search-icon" aria-hidden="true" />
-            <input
+            <ReportSearchInput
               type="search"
               className="allreports-search-input"
               placeholder="Search this page by ID, street, or barangay…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onSearch={setSearch}
               aria-label="Search current page"
             />
           </div>

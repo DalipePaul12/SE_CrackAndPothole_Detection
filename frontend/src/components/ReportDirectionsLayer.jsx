@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import { getContractorProject } from "../api/contractor";
 import { getReport } from "../api/reports";
 import { getReportPin } from "../utils/reportPin";
+import { directionFailure } from "../utils/directionErrors";
 import {
   canStartNavigation, compassBearing, completedPath, formatDistance, formatDuration, GPS_MAX_ACCURACY,
   headingChanged, locateOnRoute, movementBearing, nextTurn, prepareRoute,
@@ -69,7 +70,8 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
   const [updatedAt, setUpdatedAt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [routeError, setRouteError] = useState("");
+  const [failure, setFailure] = useState(null);
+  const routeError = failure?.message;
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [wants3D, setWants3D] = useState(true);
   const [ready3D, setReady3D] = useState(false);
@@ -184,7 +186,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
         if (contractor) setGpsLost(true);
         if (requestRef.current.pending && (!routeRef.current || routeRef.current.preview || routeRef.current.coarse)) {
           requestRef.current.lastAttempt = null;
-          setMessage("Route calculation paused. Retry when you return.");
+          setFailure({ message: "Route calculation paused. Try again to continue.", retryable: true });
         }
         offRouteRef.current = 0;
         invalidate();
@@ -207,7 +209,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
     const request = requestRef.current;
     if (request.pending || document.hidden) return;
     if (routeRef.current?.preview === preview && routeRef.current.coarse === coarse && Date.now() - request.lastAttempt < REROUTE_DELAY) {
-      setRouteError("Wait a moment before retrying the route.");
+      setFailure({ message: "Wait a moment before retrying the route.", retryable: true });
       return;
     }
     request.pending = true;
@@ -216,7 +218,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
     const revision = ++request.revision;
     setLoading(true);
     setMessage("");
-    setRouteError("");
+    setFailure(null);
     const path = contractor ? "projects" : "reports";
     const result = await api.post(`/directions/${path}/${targetId}`, {
       latitude: origin[0], longitude: origin[1],
@@ -226,13 +228,18 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
     request.pending = false;
     setLoading(false);
     if (!result.success) {
-      reroutePausedRef.current = result.status === 429;
-      setRouteError(typeof result.error === "string" ? result.error : "Directions are temporarily unavailable.");
+      const problem = directionFailure(result);
+      reroutePausedRef.current = result.status === 429 || !problem.retryable;
+      setFailure(problem);
       return;
     }
 
+    if (!Array.isArray(result.data?.points) || result.data.points.length < 2) {
+      setFailure({ message: "Directions are temporarily unavailable.", retryable: true });
+      return;
+    }
     if ((result.data.mode ?? "drive") !== profile) {
-      setRouteError("The routing service did not return the selected travel mode.");
+      setFailure({ message: "The routing service did not return the selected travel mode.", retryable: true });
       return;
     }
     const next = prepareRoute({ ...result.data, origin, preview, coarse });
@@ -323,7 +330,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
         stop();
         invalidate();
         setLoading(false);
-        setRouteError("");
+        setFailure(null);
         setMessage("You are near the report pin.");
         setMode("arrived");
         return;
@@ -333,6 +340,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
       const activeRoute = routeRef.current;
       if (requestRef.current.coarse) {
         // A precise fix supersedes even an in-flight approximate route.
+        if (reroutePausedRef.current) return;
         invalidate();
         requestRoute(fix);
         return;
@@ -362,7 +370,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
     }, ({ code }) => {
       if (!active || document.hidden) return;
       if (code === 1) {
-        fail("Location permission was denied. Allow location access or choose a starting point.");
+        fail("Allow location access in your browser and device settings, or choose a starting point for a preview.");
       } else if (contractor) {
         offRouteRef.current = 0;
         setCourse(lastKnownCourse);
@@ -405,7 +413,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
     setProgress(0);
     setLoading(false);
     setMessage("");
-    setRouteError("");
+    setFailure(null);
     setMode(nextMode);
   };
 
@@ -425,6 +433,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
   const rerouting = loading && mode === "live" && route && !route.preview && !route.coarse;
   const turn = route && canGuide && !rerouting && !routeError && !nearby ? nextTurn(route, progress) : null;
   const retryOrigin = position ?? approximate;
+  const canRetry = failure?.retryable && retryOrigin && !offline && !loading;
   const canStart = visible && retryOrigin && canStartNavigation({
     mode, route, accuracy: gpsAccuracy, gpsLost, loading, routeError,
   });
@@ -527,7 +536,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
             loading={loading} offline={offline} message={message} routeError={routeError}
             onStart={canStart ? startNavigation : null}
             onEnd={endDirections} onPick={() => resetRoute("pick")} onLocate={() => resetRoute("overview")}
-            onRetry={retryOrigin ? retryRoute : null} camera={camera}
+            onRetry={canRetry ? retryRoute : null} camera={camera}
             vectorMap={ready3D && wants3D} wants3D={wants3D} failed3D={failed3D} onToggleMap={wants3D ? show2D : show3D}
           >
             {navigating && <NavigationVoice route={route} turn={turn} nearby={nearby} arrived={mode === "arrived"}
@@ -588,7 +597,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
                   {mode !== "pick" && mode !== "arrived" && (
                     <button type="button" onClick={() => resetRoute("pick")}>Choose starting point</button>
                   )}
-                  {!loading && routeError && retryOrigin && (
+                  {canRetry && (
                     <button type="button" onClick={retryRoute}>Retry route</button>
                   )}
                 </div>
@@ -623,7 +632,7 @@ function RouteGuidance({ contractor, theme, targetId, autoStart, end, onReport }
                       {failed3D ? "Retry 3D" : "3D"}
                     </button>
                   )}
-                  {!loading && routeError && retryOrigin && (
+                  {canRetry && (
                     <button type="button" onClick={retryRoute}>Retry route</button>
                   )}
                   <button type="button" onClick={endDirections}>End directions</button>

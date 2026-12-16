@@ -1,3 +1,4 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import ReportActionSelect from "../../components/ReportActionSelect";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
@@ -551,11 +552,11 @@ export default function AdminAllReports() {
 
           <div className="aar-search-wrap">
             <Search className="search-ico" size={18} />
-            <input
+            <ReportSearchInput
               className="aar-search"
               placeholder="Search ID, street, barangay, reporter…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onSearch={setSearch}
             />
             {search && <button className="search-clear" onClick={() => setSearch("")}><X size={20} /></button>}
           </div>

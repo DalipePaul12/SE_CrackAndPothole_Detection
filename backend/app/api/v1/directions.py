@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from math import isfinite
 from typing import Literal
 from urllib.error import HTTPError
@@ -21,6 +22,14 @@ from app.models.report import Report
 from app.models.user import User
 
 router = APIRouter(prefix="/directions", tags=["Directions"])
+logger = logging.getLogger(__name__)
+
+
+def configuration_error():
+    return HTTPException(503, detail={
+        "code": "directions_configuration",
+        "message": "Directions are unavailable. Please contact your administrator.",
+    })
 
 
 class RouteOrigin(BaseModel):
@@ -76,14 +85,18 @@ async def route_for_report(report, origin):
     lat, lng = report.latitude, report.longitude
     if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
         raise HTTPException(422, "No map pin saved.")
-    if not settings.GEOAPIFY_ROUTING_KEY:
-        raise HTTPException(503, "Directions are not configured.")
+    key = settings.GEOAPIFY_ROUTING_KEY.strip()
+    if not key:
+        raise configuration_error()
 
     try:
-        route = await asyncio.to_thread(fetch_route, origin, (lat, lng), settings.GEOAPIFY_ROUTING_KEY)
+        route = await asyncio.to_thread(fetch_route, origin, (lat, lng), key)
     except HTTPError as exc:
+        if exc.code in (401, 403):
+            logger.error("Geoapify denied routing access (HTTP %s). Check GEOAPIFY_ROUTING_KEY and restrictions.", exc.code)
+            raise configuration_error() from None
         if exc.code == 429:
-            raise HTTPException(429, "Directions are temporarily unavailable due to the routing limit.") from None
+            raise HTTPException(429, "The routing limit has been reached. Please try again later.") from None
         if exc.code in (400, 404):
             raise HTTPException(404, origin.no_route_message) from None
         raise HTTPException(502, "The routing service is temporarily unavailable.") from None

@@ -541,12 +541,20 @@ export default function ContractorProjectDetail() {
     );
   }
 
+  const fromMap = location.state?.fromMap;
+  const backButton = (
+    <button
+      className="cpd-back-btn"
+      onClick={() => fromMap ? navigate(-1) : navigate("/contractorpanel/projects")}
+    >
+      <ArrowLeft size={16} /> {fromMap ? "Back to Map" : "Back to Projects"}
+    </button>
+  );
+
   if (dataError) {
     return (
       <div className="cpd-page">
-        <button className="cpd-back-btn" onClick={() => navigate("/contractorpanel/projects")}>
-          <ArrowLeft size={16} /> Back to Projects
-        </button>
+        {backButton}
         <div className="cpd-error-box">
           <AlertCircle size={20} />
           {dataError}
@@ -558,12 +566,7 @@ export default function ContractorProjectDetail() {
   return (
     <div className="cpd-page">
       {/* ── Back button ───────────────────────────────────────────────────── */}
-      <button
-        className="cpd-back-btn"
-        onClick={() => navigate("/contractorpanel/projects")}
-      >
-        <ArrowLeft size={16} /> Back to Projects
-      </button>
+      {backButton}
 
       {/* ── Page header ───────────────────────────────────────────────────── */}
       <div className="cpd-header">

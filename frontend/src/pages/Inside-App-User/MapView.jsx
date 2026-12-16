@@ -1,9 +1,10 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import ReportDialog from "../../components/ReportDialog";
 import ReportEvidence, { hasSubmissionEvidence, hasSubmissionPhotos, submissionMedia } from "../../components/ReportEvidence";
 import ReportDirectionsLink from "../../components/ReportDirectionsLink";
 import ReportDirectionsLayer from "../../components/ReportDirectionsLayer";
-import { useReportSwipeDismiss } from "../../hooks/useReportSwipeDismiss";
+import MapReportPanel, { MapReportHeader, MapReportInfo } from "../../components/MapReportPanel";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -24,7 +25,7 @@ import { useMapReports } from "../../hooks/useMapReports";
 import {
   MapPin, AlertTriangle, Clock, CheckCircle2,
   BarChart2, Layers, Search, X, Maximize2,
-  Navigation, SlidersHorizontal, ChevronDown,
+  SlidersHorizontal, ChevronDown, ClipboardList,
   Flame, Circle as CircleIcon, Map, 
 } from "lucide-react";
 
@@ -500,7 +501,6 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
     setSelected(null);
   }, []);
 
-  const swipeDismiss = useReportSwipeDismiss(closePanel);
   const tile    = TILES[tileKey];
   const tileUrl = isDark ? tile.dark : tile.light;
 
@@ -517,23 +517,16 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
   const assigned = contractor && selected?.projectId != null;
   const details = selected && (
     <>
-      <div className="mv-panel-header">
-        <h2 className="mv-panel-title">Report #{selected.id}</h2>
-        <button
-          className="mv-panel-close"
-          onClick={closePanel}
-          aria-label="Close details panel"
-        >
-          <X size={18} strokeWidth={2.5} />
-        </button>
-      </div>
-
-      <div className="mv-panel-body">
+      <MapReportHeader id={selected.id} onClose={closePanel} />
+      <div className="map-report-body">
         {assigned && !navigating && (
-          <div className="mv-project-actions">
+          <div className="map-report-actions">
             <ReportDirectionsLink report={selected} projectId={selected.projectId}
-              className="mv-retry-btn" onClick={closePanel} />
-            <Link to={`/contractorpanel/projects/${selected.projectId}`}>View project</Link>
+              className="map-report-directions" onClick={closePanel} />
+            <Link to={`/contractorpanel/projects/${selected.projectId}`} state={{ fromMap: true }}>
+              <ClipboardList size={16} aria-hidden="true" />
+              View project
+            </Link>
           </div>
         )}
         {(() => {
@@ -616,87 +609,21 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
           );
         })()}
 
-        <div className="mv-panel-badges">
-          <span
-            className="mv-badge mv-badge--sev"
-            style={{
-              backgroundColor: getSevColor(selected.ai_severity) + "20",
-              color: getSevColor(selected.ai_severity),
-              border: `1px solid ${getSevColor(selected.ai_severity)}40`,
-            }}
-          >
+        <div className="map-report-badges">
+          <span style={{ "--badge-color": getSevColor(selected.ai_severity) }}>
             {normSev(selected.ai_severity) === "critical"
               ? "Critical"
               : normSev(selected.ai_severity) === "non_critical"
-              ? "Non_Critical"
+              ? "Non-critical"
               : "Unknown"}
           </span>
-          <span
-            className="mv-badge mv-badge--status"
-            style={{
-              backgroundColor: getStatusColor(selected.status) + "20",
-              color: getStatusColor(selected.status),
-              border: `1px solid ${getStatusColor(selected.status)}40`,
-            }}
-          >
+          <span style={{ "--badge-color": getStatusColor(selected.status) }}>
             {assigned ? ({ pending: "Pending Acceptance", resolved: "Completed" }[selected.status]
               ?? getStatusLabel(selected.status)) : getStatusLabel(selected.status)}
           </span>
         </div>
 
-        {/* ── Description (kept standalone — often multi-line) ── */}
-        <div className="mv-panel-section">
-          <h3>Description</h3>
-          <p>{selected.description || "No description provided."}</p>
-        </div>
-
-        {/* ── Info card — grouped rows with icons and dividers ── */}
-        <div className="mv-info-card">
-          <div className="mv-info-item">
-            <div className="mv-info-icon"><Navigation size={14} /></div>
-            <div className="mv-info-text">
-              <span className="mv-info-label">Location</span>
-              <span className="mv-info-value">{selected.barangay || "—"}</span>
-              <span className="mv-info-sub">
-                {parseFloat(selected.latitude).toFixed(6)}°,{" "}
-                {parseFloat(selected.longitude).toFixed(6)}°
-              </span>
-            </div>
-          </div>
-
-          <div className="mv-info-divider" />
-
-          <div className="mv-info-item">
-            <div className="mv-info-icon"><AlertTriangle size={14} /></div>
-            <div className="mv-info-text">
-              <span className="mv-info-label">Damage Type</span>
-              <span className="mv-info-value">
-                {selected.ai_damage_type
-                  ? selected.ai_damage_type
-                      .replace(/_/g, " ")
-                      .replace(/\b\w/g, (l) => l.toUpperCase())
-                  : "—"}
-              </span>
-            </div>
-          </div>
-
-          <div className="mv-info-divider" />
-
-          <div className="mv-info-item">
-            <div className="mv-info-icon"><Clock size={14} /></div>
-            <div className="mv-info-text">
-              <span className="mv-info-label">{assigned ? "Date Assigned" : "Date Reported"}</span>
-              <span className="mv-info-value">
-                {new Date(
-                  selected.created_at ?? selected.date_reported ?? 0
-                ).toLocaleString("en-PH", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </span>
-            </div>
-          </div>
-        </div>
+        <MapReportInfo report={selected} assigned={assigned} />
       </div>
     </>
   );
@@ -745,7 +672,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
 
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div data-theme={theme} className="mv-shell">
+    <div data-theme={theme} className={contractor ? "mv-shell mv-contractor" : "mv-shell"}>
       <div className="mv-root">
 
         {/* ── Top bar ── */}
@@ -769,7 +696,7 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
             <div className="mv-pill mv-pill--warning">
               <AlertTriangle size={11} aria-hidden="true" />
               <strong>{counts.nonCritical}</strong>
-              <span className="mv-pill-label">Non_Critical</span>
+              <span className="mv-pill-label">Non-critical</span>
             </div>
             <div className="mv-pill mv-pill--blue">
               <Clock size={11} aria-hidden="true" />
@@ -811,11 +738,11 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
           <div className="mv-controls-row">
             <div className="mv-search-wrap">
               <Search className="mv-search-icon" size={14} strokeWidth={2} aria-hidden="true" />
-              <input
+              <ReportSearchInput
                 className="mv-search"
                 placeholder="Search barangay, ID…"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onSearch={setSearch}
                 aria-label="Search reports"
               />
               {search && (
@@ -825,6 +752,14 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
               )}
             </div>
 
+            <select className="mv-compact-select" aria-label="View mode" value={viewMode}
+              onChange={event => setViewMode(event.target.value)}>
+              {VIEW_MODES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <select className="mv-compact-select" aria-label="Map style" value={tileKey}
+              onChange={event => setTileKey(event.target.value)}>
+              {Object.entries(TILES).map(([key, tile]) => <option key={key} value={key}>{tile.label}</option>)}
+            </select>
             <div className="mv-seg-group" role="group" aria-label="View mode">
               {VIEW_MODES.map(({ key, label, icon }) => (
                 <button
@@ -992,14 +927,10 @@ export function RoadDamageMap({ reports, loading, error, refetch, contractor = f
           {/* ══════════════════════════════════════════════════════════════════
               RIGHT-SIDE DETAIL PANEL
           ══════════════════════════════════════════════════════════════════ */}
-          <aside
-            className={`mv-panel${contractor ? " mv-compact" : ""}${panelOpen ? " mv-panel--open" : ""}`}
-            {...swipeDismiss}
-            aria-label="Report details"
-            aria-hidden={!panelOpen}
-          >
+          <MapReportPanel open={panelOpen} onClose={closePanel}
+            className={`mv-panel mv-compact${panelOpen ? " mv-panel--open" : ""}`}>
             {details}
-          </aside>
+          </MapReportPanel>
         </div>
 
         {/* ── Bottom strip — report carousel ── */}

@@ -1,7 +1,7 @@
 import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import "./ContractorSidebar.css";
 import "./SidebarLogout.css";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
 import ConfirmChangesModal from "../pages/PopUps/ConfirmChangesModal.jsx";
@@ -109,20 +109,23 @@ function ContractorSidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
 
           {navItems.map((item) => {
             const Icon     = item.icon;
-            const isActive = location.pathname === item.to;
 
             return (
-              <Link
+              <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={onClose}
-                className={`contractor-nav-link ${isActive ? "active" : ""}`}
+                className="contractor-nav-link"
                 title={isCollapsed ? item.label : ""}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                <span className={isCollapsed ? "hidden" : ""}>{item.label}</span>
-                {isCollapsed && isActive && <span className="contractor-active-dot" />}
-              </Link>
+                {({ isActive }) => (
+                  <>
+                    <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+                    <span className={isCollapsed ? "hidden" : ""}>{item.label}</span>
+                    {isCollapsed && isActive && <span className="contractor-active-dot" />}
+                  </>
+                )}
+              </NavLink>
             );
           })}
         </div>

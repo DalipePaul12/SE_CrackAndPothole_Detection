@@ -2,7 +2,7 @@ import { NAVIGATION_BREAKPOINT } from "../styles/breakpoints";
 import ReportDialog from "./ReportDialog";
 import ConfirmChangesModal from "../pages/PopUps/ConfirmChangesModal";
 import "./ContractorBottomNav.css";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useDarkMode } from "../hooks/useDarkMode";
 import { useNotifications } from "../pages/Contexts/NotificationContext";
@@ -59,17 +59,12 @@ function ContractorBottomNav() {
       <nav className="contractor-bottom-nav" aria-label="Contractor navigation">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.to;
           const showBadge = item.to === "/contractorpanel/notifications" && unreadCount > 0;
 
           return (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`contractor-bottom-nav-item ${isActive ? "active" : ""}`}
-            >
+            <NavLink key={item.to} to={item.to} className="contractor-bottom-nav-item">
               <span className="contractor-bottom-nav-icon-wrap">
-                <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                <Icon size={22} />
                 {showBadge && (
                   <span className="contractor-bottom-nav-badge">
                     {unreadCount > 99 ? "99+" : unreadCount}
@@ -77,7 +72,7 @@ function ContractorBottomNav() {
                 )}
               </span>
               <span>{item.label}</span>
-            </Link>
+            </NavLink>
           );
         })}
 

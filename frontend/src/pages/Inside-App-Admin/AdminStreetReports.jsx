@@ -1,3 +1,4 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import { peek } from "../../api/requestCache";
 import { useCacheRevision } from "../../hooks/useCacheRevision";
@@ -208,14 +209,12 @@ function AdminStreetReports() {
         <div className="asr-filters-row">
           <div className="admin-filter-group" style={{ flex: 1 }}>
             <label>Search Address / Landmark</label>
-            <input
+            <ReportSearchInput
               type="text"
               className="admin-search-input"
               placeholder="e.g. Rizal Ave, Block 4..."
               value={filters.searchQuery}
-              onChange={(e) =>
-                setFilters({ ...filters, searchQuery: e.target.value })
-              }
+              onSearch={searchQuery => setFilters(current => ({ ...current, searchQuery }))}
             />
           </div>
 

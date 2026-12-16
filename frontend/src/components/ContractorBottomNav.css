@@ -50,6 +50,10 @@
   color: var(--admin-toggle-track);
 }
 
+.contractor-bottom-nav-item.active svg {
+  stroke-width: 2.5;
+}
+
 .contractor-bottom-nav-icon-wrap {
   position: relative;
   display: inline-flex;

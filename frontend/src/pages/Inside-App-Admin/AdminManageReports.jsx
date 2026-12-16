@@ -1,3 +1,4 @@
+import ReportSearchInput from "../../components/ReportSearchInput";
 import ReportActionSelect from "../../components/ReportActionSelect";
 import { LoadingSkeleton } from "../../components/SkeletonRow";
 import { peek } from "../../api/requestCache";
@@ -822,10 +823,10 @@ function AdminManageReports() {
         <div className="search-row">
           <div className="search-box">
             <IcoSearch size={14} className="search-icon" />
-            <input
+            <ReportSearchInput
               className="search-input"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onSearch={setSearch}
               maxLength={200}
               aria-label="Search by ID, barangay or street"
               placeholder="Search by ID, barangay or street…"
